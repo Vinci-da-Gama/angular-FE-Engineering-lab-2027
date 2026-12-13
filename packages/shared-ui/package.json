@@ -1,0 +1,6 @@
+{
+ "name": "@fe-lab/shared-ui",
+ "version": "0.0.1",
+ "private": true,
+ "description": "Reusable UI components for the Angular FE Engineering Lab"
+ }
