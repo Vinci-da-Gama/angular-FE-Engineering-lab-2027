@@ -72,8 +72,13 @@ already passed validation is handed to `addDocument()`.
 
 ## SSR and hydration — **Plan A**
 
-**Where** — `app.routes.server.ts:8` sets `/documents` to `RenderMode.Server`.
-`app.config.ts` has `provideClientHydration()` (`:22`) and `provideHttpClient(withFetch())` (`:21`).
+**Where** — `app.routes.server.ts` sets both `/documents` and the catch-all to `RenderMode.Server`.
+`app.config.ts` has `provideClientHydration(withEventReplay())` and `provideHttpClient(withFetch())`.
+
+**Event replay** — without `withEventReplay()` a click that lands before hydration finishes is
+lost silently; the feature is opt-in in Angular 22 (`provideClientHydration()` alone does not
+enable it). `e2e/helpers.ts` still waits for the custom element before driving the page, because
+typing into a server-rendered input before hydration is a different race that replay does not fix.
 
 **Why** — the server fetches the list, renders the cards into the HTML, and the browser hydrates
 that markup instead of rebuilding it. The server response is placed in `TransferState`, so the
@@ -92,7 +97,15 @@ cannot occur, and the SSR benefit is kept.
 
 **Trade-off** — the server must be able to reach the API. Here it works because the dev server
 proxies the relative `/api/documents` to port 3700; a production `node dist/.../server.mjs` has no
-such proxy and would need an absolute URL or its own proxy. For a document-review screen that will
+such proxy, so it reads `API_BASE_URL` (an absolute origin) from the environment through the
+`API_BASE_URL` injection token (`core/api/api.config.ts`).
+
+**Host allow-list** — `angular.json` → `security.allowedHosts` is baked into the SSR manifest, and
+an **empty** list does not mean "allow anything": `isHostAllowed()` in `@angular/platform-server`
+returns `false` for an empty set, so every production request answered `400 Header "host" is not
+allowed`. It now allow-lists `localhost` and `127.0.0.1` for local smoke runs, and `server.ts`
+appends `ALLOWED_HOSTS` (comma separated) for a real deployment. Turning the check off entirely
+would re-open the SSR host-poisoning hole the option exists to close. For a document-review screen that will
 require authentication, the SEO gain is close to zero and the real reasons for SSR are first paint
 and social previews — plus the cost of forwarding user credentials on the server. This project has
 no authentication, so that part is out of scope and unhandled.
@@ -184,9 +197,9 @@ guarantee the required 3 / 2 / 1 columns.
 
 | Level              | What it proves                                                                                                            | Evidence                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Unit (56)          | Logic: validators, store transitions, component state, card rendering, element registration                               | 6 spec files                    |
+| Unit (62)          | Logic: validators, store transitions, component state, card rendering, element registration                               | 6 spec files                    |
 | Integration (9)    | Real `DocumentsStore` + real `DocumentApiService`, only HTTP faked with `HttpTestingController`, real components rendered | `documents.integration.spec.ts` |
-| E2E (24 scenarios) | Real browser: main flows, responsive breakpoints, cross-browser, keyboard, axe                                            | 8 spec files × 3 engines        |
+| E2E (27 scenarios) | Real browser: main flows, routing, responsive breakpoints, cross-browser, keyboard, axe                                   | 9 spec files × 3 engines        |
 
 The duplication rule is enforced socially, not mechanically: the validation matrix and the four UI
 states are tested only at unit/integration level; E2E asserts only "the happy path works" and "an
@@ -212,9 +225,83 @@ automation catches only a subset, and the 12 manual screen-reader items in
 
 ---
 
+## Routing — **Plan A**
+
+**Where** — `app.routes.ts`: `''` → `redirectTo: 'documents'`, `documents` (lazy, titled),
+`**` → `NotFound`.
+
+**Why** — before this, `/` and every unknown path were answered by the bare server with
+`Cannot GET /`: the router had no matching route, so the outlet rendered nothing. A portfolio-grade
+app cannot greet a visitor with a Node 404 page, and `/documents` is not a URL anyone types first.
+
+**Redirect, not a second page** — `/` is a 302 from the SSR server (verified: `curl -sI /` →
+`302 Location: /documents`), so there is one canonical list URL and no duplicate content.
+
+**Titles** — each route declares `title`, so the `<title>` is `Document Review — FactTrail`
+instead of the CLI default `Web`; `index.html` carries the same title plus a meta description for
+the pre-hydration HTML.
+
+**Trade-off** — a server-rendered 404 page returns HTTP 200 (Angular renders the component);
+only `/` is a real redirect status.
+
+---
+
+## Type safety — **Plan A**
+
+**Where** — `apps/web/tsconfig.json`: `strict`, `noUncheckedIndexedAccess`,
+`exactOptionalPropertyTypes`, and `angularCompilerOptions.strictTemplates`. `eslint.config.js`
+extends `tseslint.configs.recommendedTypeChecked` with `parserOptions.projectService`.
+
+**Why** — the README claimed "strict" while the config had no `strict` and no `strictTemplates`,
+so template type errors were invisible to `pnpm build` (a probe confirmed `ngc` reports
+`TS2339` for a bad template binding only with `strictTemplates` on). Enabling the whole set cost
+zero source changes once the two spec lines that indexed an array directly were guarded.
+
+**Type-aware lint is the other half** — `recommendedTypeChecked` is what brings
+`no-floating-promises`, `no-misused-promises` and the `no-unsafe-*` family in; the non-type-aware
+preset cannot see them. Spec files switch off the `no-unsafe-*` family only because
+`ComponentFixture.nativeElement` is `any` by Angular's own typing; every rule stays on for app
+code.
+
+**Runtime boundary** — `parseDocument` / `parseDocumentList` in `document.model.ts` validate what
+`http.get<LegalDocument[]>()` only promised at compile time; a bad shape throws
+`ApiContractError`. The store turns a `400` into the server's own `errors[]` text, and a `status: 0`
+into "the server could not be reached".
+
+**Trade-off** — `noUncheckedIndexedAccess` makes `arr[0]` possibly-undefined everywhere; tests
+that index into results need a guard. Two lines, once.
+
+---
+
+## Production server hardening
+
+**Where** — `apps/web/src/server.ts`.
+
+| Concern          | What it does                                                                                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host allow-list  | `ALLOWED_HOSTS` (comma separated) is merged with the manifest list from `angular.json`                                                                                     |
+| Security headers | CSP (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`), `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` |
+| Liveness         | `GET /healthz` → `200 {"status":"ok"}` — no Angular render, no API call                                                                                                    |
+| Shutdown         | `SIGTERM` / `SIGINT` close the listener before exiting, so an orchestrator can drain                                                                                       |
+| Noise            | `x-powered-by` disabled                                                                                                                                                    |
+
+**The CSP allows inline scripts, deliberately.** With `script-src 'self'` the production page
+logged three CSP violations — Angular's SSR bootstrap and event-replay scripts are inline — so
+the policy would have broken the very hydration feature it is meant to protect. The remaining
+directives still hold; a per-request nonce is the stricter follow-up and is listed as a known
+limitation.
+
+**Trade-off** — no response compression (would mean a new dependency) and no rate limiting; both
+belong to the deployment layer.
+
+---
+
 ## Quality gates and CI
 
 - **Local**: husky `pre-commit` → `pnpm exec lint-staged` → Prettier on staged files.
+- **Production smoke**: after the build, CI starts `dist/web/server/server.mjs` and asserts
+  `/healthz`, `/documents` (title included), the `/` 302 and the 404 page. These are the four
+  things that were broken or untested while the build stayed green.
 - **Remote**: `.github/workflows/ci.yml`, two jobs named `quality` and `e2e`.
   `quality` = frozen-lockfile install, ESLint, Prettier check, unit tests, production build (≈30 s).
   `e2e` = install, three Playwright engines with `--with-deps`, the full suite, HTML report artifact
@@ -239,14 +326,14 @@ positives in [`visual-qa.md`](visual-qa.md).
 
 ## Known limitations
 
-| #   | Limitation                                            | Detail                                                                                                                                                         |
-| --- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a   | The mock API is development-only                      | No authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                 |
-| b   | E2E runs against the dev server                       | A production `node dist/web/server/server.mjs` has no `/api` proxy, so the SSR path was verified only under `ng serve`.                                        |
-| c   | The custom element is not independently distributable | It ships with the app and depends on its Angular runtime.                                                                                                      |
-| d   | SSR works only because of the dev proxy               | Same root cause as (b): a real deployment needs an absolute API URL or a server-side proxy.                                                                    |
-| e   | WebKit does not Tab to buttons                        | macOS WebKit skips buttons in the Tab order unless Full Keyboard Access is enabled. One `test.fixme` documents it; Firefox and Chromium assert the full order. |
-| f   | `packages/shared-ui` is only a workspace skeleton     | The package exists and is wired into the pnpm workspace, but **no components have been migrated into it**.                                                     |
-| g   | Screen-reader verification was not performed          | No manual VoiceOver pass has been done; the checklist exists but its 12 items are unmarked.                                                                    |
-| h   | Change-detection profiling was not measured           | Angular DevTools cannot be driven from Playwright, and no manual profiling session was recorded, so `docs/performance-report.md` marks it _Not measured_.      |
-| i   | `loading` / `error` are shared between load and save  | Confirmed as finding M1 in the code review and deliberately deferred.                                                                                          |
+| #   | Limitation                                                  | Detail                                                                                                                                                                                                 |
+| --- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| a   | The mock API is development-only                            | No authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                                                         |
+| b   | E2E runs against the dev server                             | `ng serve` is what the e2e job drives. The production bundle is smoke-tested in CI (`/healthz`, `/documents`, `/` redirect, 404 page) but never deployed; it needs `API_BASE_URL` and `ALLOWED_HOSTS`. |
+| c   | The custom element is not independently distributable       | It ships with the app and depends on its Angular runtime.                                                                                                                                              |
+| d   | The production SSR server ships untested against a real API | The `API_BASE_URL` token exists and is unit-tested, but no run has pointed the built server at a deployed API.                                                                                         |
+| e   | WebKit does not Tab to buttons                              | macOS WebKit skips buttons in the Tab order unless Full Keyboard Access is enabled. One `test.fixme` documents it; Firefox and Chromium assert the full order.                                         |
+| f   | `packages/shared-ui` is only a workspace skeleton           | The package exists and is wired into the pnpm workspace, but **no components have been migrated into it**.                                                                                             |
+| g   | Screen-reader verification was not performed                | No manual VoiceOver pass has been done; the checklist exists but its 12 items are unmarked.                                                                                                            |
+| h   | Change-detection profiling was not measured                 | Angular DevTools cannot be driven from Playwright, and no manual profiling session was recorded, so `docs/performance-report.md` marks it _Not measured_.                                              |
+| i   | `loading` / `error` are shared between load and save        | Confirmed as finding M1 in the code review and deliberately deferred.                                                                                                                                  |

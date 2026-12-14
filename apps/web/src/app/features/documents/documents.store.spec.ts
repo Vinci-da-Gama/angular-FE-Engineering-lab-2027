@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { DocumentApiService } from '../../core/api/document-api.service';
@@ -142,5 +143,62 @@ describe('DocumentsStore', () => {
       status: 'Pending',
     });
     expect(store.documentCount()).toBe(3);
+  });
+
+  it('ignores a stale load response so a slow first request cannot overwrite a newer one', async () => {
+    const first = new Subject<LegalDocument[]>();
+    const second = new Subject<LegalDocument[]>();
+    getDocuments
+      .mockReturnValueOnce(first.asObservable())
+      .mockReturnValueOnce(second.asObservable());
+    const store = TestBed.inject(DocumentsStore);
+
+    const firstLoad = store.loadDocuments();
+    const secondLoad = store.loadDocuments();
+
+    second.next([
+      { id: 'd-009', title: 'Fresh', type: 'Email', date: '2026-11-15', status: 'Pending' },
+    ]);
+    second.complete();
+    await secondLoad;
+
+    // The older request answers last and must not win.
+    first.next(docs);
+    first.complete();
+    await firstLoad;
+
+    expect(store.documents().map((doc) => doc.id)).toEqual(['d-009']);
+    expect(store.loading()).toBe(false);
+  });
+
+  it('surfaces the server validation messages from a 400 instead of a blanket failure', async () => {
+    const rejection = new HttpErrorResponse({
+      status: 400,
+      statusText: 'Bad Request',
+      error: { message: 'Validation failed', errors: ['title must be a non-empty string'] },
+    });
+    createDocument.mockReturnValue(throwError(() => rejection));
+    const store = TestBed.inject(DocumentsStore);
+
+    const result = await store.addDocument({
+      title: ' ',
+      type: 'Medical',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+
+    expect(result).toBe(false);
+    expect(store.error()).toBe('Failed to add document. title must be a non-empty string');
+  });
+
+  it('explains an unreachable server when the request never gets a status', async () => {
+    getDocuments.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 0, statusText: 'Unknown Error' })),
+    );
+    const store = TestBed.inject(DocumentsStore);
+
+    await store.loadDocuments();
+
+    expect(store.error()).toBe('Failed to load documents. The server could not be reached.');
   });
 });

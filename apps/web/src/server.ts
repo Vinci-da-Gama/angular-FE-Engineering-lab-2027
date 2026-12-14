@@ -9,24 +9,67 @@ import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
+/**
+ * Hosts the SSR engine will answer for. `angular.json` allow-lists localhost for
+ * local smoke runs; a deployment adds its own hostnames here rather than turning
+ * the check off — an unchecked Host header is the classic SSR host-poisoning hole.
+ */
+const allowedHosts = (process.env['ALLOWED_HOSTS'] ?? '')
+  .split(',')
+  .map((host) => host.trim())
+  .filter((host) => host !== '');
+
+const apiBaseUrl = process.env['API_BASE_URL'] ?? '/api';
+
+/**
+ * Content-Security-Policy connect-src: the API origin when it is absolute, so a
+ * deployment that puts the API on another host does not have to edit this file.
+ */
+const connectSources = ["'self'"];
+if (/^https?:\/\//i.test(apiBaseUrl)) {
+  connectSources.push(new URL(apiBaseUrl).origin);
+}
+
+const securityHeaders: Record<string, string> = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    // Angular's SSR bootstrap (event dispatch contract + event replay) emits inline
+    // scripts, and CSP blocks them under a bare 'self' — verified: hydration stalled
+    // with three violations. A per-request nonce or `security.autoCsp` hashes is the
+    // stricter follow-up; until then inline scripts stay allowed here and nowhere else.
+    "script-src 'self' 'unsafe-inline'",
+    // Angular injects component styles at runtime in development builds.
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src ${connectSources.join(' ')}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+};
+
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+const angularApp = new AngularNodeAppEngine(allowedHosts.length > 0 ? { allowedHosts } : undefined);
 
-/**
- * Example Express Rest API endpoints can be defined here.
- * Uncomment and define endpoints as necessary.
- *
- * Example:
- * ```ts
- * app.get('/api/{*splat}', (req, res) => {
- *   // Handle API request
- * });
- * ```
- */
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  for (const [name, value] of Object.entries(securityHeaders)) {
+    res.setHeader(name, value);
+  }
+  next();
+});
 
-/**
- * Serve static files from /browser
- */
+/** Liveness probe: cheap, no Angular render, no API call. */
+app.get('/healthz', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+/** Serve static files from /browser */
 app.use(
   express.static(browserDistFolder, {
     maxAge: '1y',
@@ -35,9 +78,7 @@ app.use(
   }),
 );
 
-/**
- * Handle all other requests by rendering the Angular application.
- */
+/** Handle all other requests by rendering the Angular application. */
 app.use((req, res, next) => {
   angularApp
     .handle(req)
@@ -51,13 +92,20 @@ app.use((req, res, next) => {
  */
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
   const port = process.env['PORT'] || 4000;
-  app.listen(port, (error) => {
+  const server = app.listen(port, (error) => {
     if (error) {
       throw error;
     }
 
     console.log(`Node Express server listening on http://localhost:${port}`);
   });
+
+  // Let an orchestrator stop the container: finish in-flight responses, then exit.
+  const shutdown = (): void => {
+    server.close(() => process.exit(0));
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 }
 
 /**

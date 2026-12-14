@@ -42,19 +42,20 @@ Three workspace projects, which is the monorepo structure:
 
 ```
 angular-FE-Engineering-lab-2027@1.0.0        .            (root: husky, lint-staged, prettier, playwright, axe)
-web@0.0.0                                    apps/web     (Angular 22 app, 13 runtime deps)
+@fe-lab/web@0.0.0                            apps/web     (Angular 22 app, 13 runtime deps)
 @fe-lab/shared-ui@0.0.1                      packages/shared-ui  (skeleton, no components yet)
 ```
 
 ### Group 3 — quality gates (identical to CI, run with `CI=true`)
 
-| Command                     | Result                                                                     |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `pnpm lint`                 | ✅ `All files pass linting.`                                               |
-| `pnpm format:check`         | ✅ `All matched files use Prettier code style!`                            |
-| `pnpm test`                 | ✅ 8 files, **65 tests passed**                                            |
-| `pnpm build`                | ✅ `Initial total 305.38 kB / 87.78 kB`, build complete, no budget warning |
-| `pnpm exec playwright test` | ✅ **61 passed, 1 skipped** (62 runs across 3 engines)                     |
+| Command                     | Result                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`                 | ✅ `All files pass linting.`                                                                                   |
+| `pnpm format:check`         | ✅ `All matched files use Prettier code style!`                                                                |
+| `pnpm test`                 | ✅ 8 files, **71 tests passed**                                                                                |
+| `pnpm build`                | ✅ `Initial total 320.17 kB / 88.31 kB`, build complete, no budget warning                                     |
+| `pnpm exec playwright test` | ✅ **70 passed, 1 skipped** (71 runs across 3 engines)                                                         |
+| production SSR smoke        | ✅ `/healthz` 200, `/documents` 200 + route title, `/` 302 → `/documents`, unknown path 200 + "Page not found" |
 
 ### Group 4 — CI and merge history
 
@@ -112,10 +113,10 @@ $ cd /tmp/lab-verify && pnpm install --frozen-lockfile
   → Done in 2.4s
 $ pnpm lint              → All files pass linting.
 $ pnpm format:check      → All matched files use Prettier code style!
-$ pnpm test              → 8 files, 65 tests passed
-$ pnpm build             → Initial total 305.38 kB / 87.78 kB, complete
+$ pnpm test              → 8 files, 71 tests passed
+$ pnpm build             → Initial total 320.17 kB / 88.31 kB, complete
 $ pnpm exec playwright install chromium firefox webkit   → ok
-$ pnpm exec playwright test → 61 passed, 1 skipped (27.0s)
+$ pnpm exec playwright test → 70 passed, 1 skipped (37.5s)
 ```
 
 ✅ A fresh clone with no local state reproduces every quality gate.
@@ -133,8 +134,8 @@ $ pnpm exec playwright test → 61 passed, 1 skipped (27.0s)
 | 5   | API integration             | ✅ **Pass**                                     | `core/api/document-api.service.ts`; `mock-api/server.mjs` (GET/POST, validation, 201/400); `apps/web/proxy.conf.json`; `document-api.service.spec.ts` (6 tests incl. 400/500/network error); `HttpTestingController` in the integration suite                                                                                                                                                                                         |
 | 6   | Web Components + Shadow DOM | ✅ **Pass**                                     | `elements/document-badge.ts` (`ViewEncapsulation.ShadowDom`, `part="badge"`), `elements/register-document-badge.ts` (dynamic import + double check); `document-badge.spec.ts` (8 tests); `e2e/web-component.spec.ts` (open shadow root, attribute changes, `Unknown`)                                                                                                                                                                 |
 | 7   | Responsive layout           | ✅ **Pass**                                     | `e2e/responsive.spec.ts` — 5 scenarios × 3 engines: column count 3/3/2/1 at 1440/1024/768/390, no horizontal overflow, mobile form usable                                                                                                                                                                                                                                                                                             |
-| 8   | Cross-browser               | ✅ **Pass**                                     | `playwright.config.ts` projects `chromium`, `firefox`, `webkit`; 61 passed / 1 skipped across all three                                                                                                                                                                                                                                                                                                                               |
-| 9   | Unit / integration / E2E    | ✅ **Pass**                                     | 65 unit+integration tests in 8 files; 24 E2E scenarios in 8 files; results in Group 3                                                                                                                                                                                                                                                                                                                                                 |
+| 8   | Cross-browser               | ✅ **Pass**                                     | `playwright.config.ts` projects `chromium`, `firefox`, `webkit`; 70 passed / 1 skipped across all three                                                                                                                                                                                                                                                                                                                               |
+| 9   | Unit / integration / E2E    | ✅ **Pass**                                     | 71 unit+integration tests in 8 files; 27 E2E scenarios in 9 files; results in Group 3                                                                                                                                                                                                                                                                                                                                                 |
 | 10  | WCAG 2.2 AA                 | ⚠️ **Partial**                                  | Automated: `e2e/accessibility.spec.ts` (5 states under tags `wcag2a/wcag2aa/wcag21a/wcag21aa/wcag22aa`) → **0 violations**; contrast measured ≥ 5.91:1 and targets ≥ 44 px ([`visual-qa.md`](visual-qa.md)). **Missing:** the 12 manual screen-reader items in [`accessibility-manual-check.md`](accessibility-manual-check.md) are **Not performed**. This is therefore _automated pass + manual checklist_, not "fully conformant". |
 | 11  | Performance                 | ✅ **Pass** (analysis) / **N/A** (optimisation) | [`performance-report.md`](performance-report.md): bundle 305.38 kB / 87.78 kB, LCP 96 ms, CLS 0, longest long task 59 ms, heap 3.8 MB, form churn 20/40/80 → +1187/+1339/+1532 kB (sub-linear, flat DOM and listeners). **No code was optimised** — the one signal above noise pointed at the dev server (2.3 MB vs 87.8 kB transfer), not at application code, so "no optimisation required, with measurement evidence".             |
 | 12  | AI code review              | ✅ **Pass**                                     | [`code-review.md`](code-review.md): severity-rated findings, 1 fix, 2 rejected suggestions (R1 custom element in cards, R2 revert to Client rendering). The fix is commit `dc729db`; the guarding test is `documents-page.spec.ts:152` `does not claim "Showing 0 of 0 documents" underneath a load error`, which failed before the change.                                                                                           |
@@ -147,35 +148,35 @@ $ pnpm exec playwright test → 61 passed, 1 skipped (27.0s)
 
 ### Directly evidenced
 
-| Area                                      | Status  | Evidence                                                                                                                                 |
-| ----------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript (strict, no `any`)             | ✅ Pass | `tsconfig.json`; grep for `: any` / `as any` / non-null assertions in non-spec files → none                                              |
-| Angular 22 (standalone, zoneless, OnPush) | ✅ Pass | every component is standalone + `OnPush`; no `NgModule` anywhere                                                                         |
-| Angular CLI                               | ✅ Pass | `@angular/build:application` / `dev-server` / `unit-test`, `@angular-eslint/builder:lint`                                                |
-| Signals                                   | ✅ Pass | matrix #2                                                                                                                                |
-| NgRx SignalStore                          | ✅ Pass | matrix #3                                                                                                                                |
-| Reactive Forms                            | ✅ Pass | matrix #4                                                                                                                                |
-| Custom Elements                           | ✅ Pass | matrix #6                                                                                                                                |
-| Shadow DOM                                | ✅ Pass | matrix #6                                                                                                                                |
-| HTML semantics                            | ✅ Pass | `header`/`main`/`ul`/`li`/`article`/`dl`/`dt`/`dd`; axe `region`/`landmark` rules pass                                                   |
-| CSS                                       | ✅ Pass | `styles.scss` design tokens + 4 component stylesheets                                                                                    |
-| Flexbox                                   | ✅ Pass | header, toolbar (`flex-wrap`), card header, form actions                                                                                 |
-| CSS Grid                                  | ✅ Pass | card grid and form layout; measured column counts in `e2e/responsive.spec.ts`                                                            |
-| Responsive design                         | ✅ Pass | matrix #7                                                                                                                                |
-| Cross-browser testing                     | ✅ Pass | matrix #8                                                                                                                                |
-| API integration                           | ✅ Pass | matrix #5                                                                                                                                |
-| Unit testing                              | ✅ Pass | 56 unit tests in 6 files                                                                                                                 |
-| Integration testing                       | ✅ Pass | 9 tests in `documents.integration.spec.ts`                                                                                               |
-| Playwright E2E                            | ✅ Pass | 24 scenarios, 3 engines                                                                                                                  |
-| GitHub Actions                            | ✅ Pass | matrix #14                                                                                                                               |
-| Monorepo (pnpm workspace)                 | ✅ Pass | 3 workspace projects; root `pnpm-workspace.yaml`; nested workspace removed and unified                                                   |
-| pnpm                                      | ✅ Pass | `packageManager: pnpm@10.33.0`; `--frozen-lockfile` used locally and in CI                                                               |
-| Husky                                     | ✅ Pass | `.husky/pre-commit` → `pnpm exec lint-staged`                                                                                            |
-| lint-staged                               | ✅ Pass | root `package.json` `lint-staged` block                                                                                                  |
-| axe-core                                  | ✅ Pass | `@axe-core/playwright` 4.14.1; 5 states, 0 violations                                                                                    |
-| ARIA                                      | ✅ Pass | `aria-invalid`, `aria-describedby`, `role="alert"`, `role="status"`, `aria-busy`, `aria-labelledby`; asserted in `document-form.spec.ts` |
-| Keyboard verification                     | ✅ Pass | `e2e/keyboard.spec.ts` — Enter to open, Tab order, focus to first invalid control, focus returned to trigger                             |
-| Claude Code (AI assistance)               | ✅ Pass | reviewed in [`code-review.md`](code-review.md) with the human gate described in [`architecture.md`](architecture.md)                     |
+| Area                                      | Status  | Evidence                                                                                                                                                                                  |
+| ----------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript (strict, no `any`)             | ✅ Pass | `tsconfig.json` sets `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and `strictTemplates`; grep for `: any` / `as any` / non-null assertions in non-spec files → none |
+| Angular 22 (standalone, zoneless, OnPush) | ✅ Pass | every component is standalone + `OnPush`; no `NgModule` anywhere                                                                                                                          |
+| Angular CLI                               | ✅ Pass | `@angular/build:application` / `dev-server` / `unit-test`, `@angular-eslint/builder:lint`                                                                                                 |
+| Signals                                   | ✅ Pass | matrix #2                                                                                                                                                                                 |
+| NgRx SignalStore                          | ✅ Pass | matrix #3                                                                                                                                                                                 |
+| Reactive Forms                            | ✅ Pass | matrix #4                                                                                                                                                                                 |
+| Custom Elements                           | ✅ Pass | matrix #6                                                                                                                                                                                 |
+| Shadow DOM                                | ✅ Pass | matrix #6                                                                                                                                                                                 |
+| HTML semantics                            | ✅ Pass | `header`/`main`/`ul`/`li`/`article`/`dl`/`dt`/`dd`; axe `region`/`landmark` rules pass                                                                                                    |
+| CSS                                       | ✅ Pass | `styles.scss` design tokens + 4 component stylesheets                                                                                                                                     |
+| Flexbox                                   | ✅ Pass | header, toolbar (`flex-wrap`), card header, form actions                                                                                                                                  |
+| CSS Grid                                  | ✅ Pass | card grid and form layout; measured column counts in `e2e/responsive.spec.ts`                                                                                                             |
+| Responsive design                         | ✅ Pass | matrix #7                                                                                                                                                                                 |
+| Cross-browser testing                     | ✅ Pass | matrix #8                                                                                                                                                                                 |
+| API integration                           | ✅ Pass | matrix #5                                                                                                                                                                                 |
+| Unit testing                              | ✅ Pass | 56 unit tests in 6 files                                                                                                                                                                  |
+| Integration testing                       | ✅ Pass | 9 tests in `documents.integration.spec.ts`                                                                                                                                                |
+| Playwright E2E                            | ✅ Pass | 24 scenarios, 3 engines                                                                                                                                                                   |
+| GitHub Actions                            | ✅ Pass | matrix #14                                                                                                                                                                                |
+| Monorepo (pnpm workspace)                 | ✅ Pass | 3 workspace projects; root `pnpm-workspace.yaml`; nested workspace removed and unified                                                                                                    |
+| pnpm                                      | ✅ Pass | `packageManager: pnpm@10.33.0`; `--frozen-lockfile` used locally and in CI                                                                                                                |
+| Husky                                     | ✅ Pass | `.husky/pre-commit` → `pnpm exec lint-staged`                                                                                                                                             |
+| lint-staged                               | ✅ Pass | root `package.json` `lint-staged` block                                                                                                                                                   |
+| axe-core                                  | ✅ Pass | `@axe-core/playwright` 4.14.1; 5 states, 0 violations                                                                                                                                     |
+| ARIA                                      | ✅ Pass | `aria-invalid`, `aria-describedby`, `role="alert"`, `role="status"`, `aria-busy`, `aria-labelledby`; asserted in `document-form.spec.ts`                                                  |
+| Keyboard verification                     | ✅ Pass | `e2e/keyboard.spec.ts` — Enter to open, Tab order, focus to first invalid control, focus returned to trigger                                                                              |
+| Claude Code (AI assistance)               | ✅ Pass | reviewed in [`code-review.md`](code-review.md) with the human gate described in [`architecture.md`](architecture.md)                                                                      |
 
 ### Partly evidenced, or explicitly not done
 

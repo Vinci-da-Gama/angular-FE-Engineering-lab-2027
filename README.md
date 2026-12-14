@@ -19,7 +19,7 @@ decision in it was measured, tested, and written down.
 | ------------------------ | -------------------------------------------------------------------------------- |
 | 🟢 **What works**        | Browse, search, filter and create documents against a local mock API             |
 | 🎯 **What it proves**    | SSR + hydration, a typed API boundary, business/UI state separation, WCAG 2.2 AA |
-| 📐 **What was measured** | 305 kB initial bundle · LCP 96 ms · CLS 0 · no memory leak over 80 form cycles   |
+| 📐 **What was measured** | 320 kB initial bundle · LCP 96 ms · CLS 0 · no memory leak over 80 form cycles   |
 
 ---
 
@@ -79,7 +79,7 @@ flowchart LR
     P --> F
     F -->|"addDocument()"| S
     S -->|"getDocuments / createDocument"| A
-    A --> URL["/api/documents"]
+    A --> URL["/api/documents<br/><i>API_BASE_URL token</i>"]
     URL --> PROXY["ng serve proxy"]
     PROXY --> MOCK["🐣 Mock API :3700"]
 ```
@@ -87,6 +87,15 @@ flowchart LR
 **The rule:** UI state lives in the component, business state lives in the store, and _only_ the
 service knows a URL exists. Components never import `HttpClient`, and only the store touches
 `patchState`.
+
+**Routes:** `/` redirects to `/documents`; anything else renders the app's own 404 page. Each
+route sets its own `<title>`.
+
+**The API boundary checks its data.** `http.get<LegalDocument[]>()` is only a compile-time
+promise, so every response passes through `parseDocument` / `parseDocumentList`
+(`document.model.ts`) and a shape that breaks the contract raises `ApiContractError` instead of
+reaching the template. A 400 from the server has its `errors[]` surfaced in the banner rather
+than collapsed into a blanket "failed".
 
 ### Who owns which state?
 
@@ -105,7 +114,7 @@ angular-FE-Engineering-lab-2027/
 ├── apps/web/                    🖼️ the Angular 22 application (SSR)
 ├── packages/shared-ui/          📦 @fe-lab/shared-ui — workspace skeleton, no components yet
 ├── mock-api/server.mjs          🐣 in-memory mock API on :3700 (node:http, no deps)
-├── e2e/                         🎭 8 Playwright spec files
+├── e2e/                         🎭 9 Playwright spec files
 ├── docs/                        📚 architecture, acceptance, performance, QA, a11y, review
 ├── scripts/                     🛠️ performance + screenshot measurement (no deps)
 ├── .github/workflows/ci.yml     🔄 quality + e2e jobs
@@ -121,6 +130,7 @@ angular-FE-Engineering-lab-2027/
 ```
 apps/web/src/app/
 ├── core/api/          🔌 DocumentApiService — URLs and types only, errors propagate
+├── app.routes.ts      🧭 '' → /documents redirect, documents, ** → NotFound
 ├── features/documents/
 │   ├── document.model.ts      📦 DOCUMENT_TYPES / STATUSES const arrays → derived types
 │   ├── documents.store.ts     🧠 SignalStore: state, computed, async methods
@@ -135,10 +145,11 @@ apps/web/src/app/
 
 ## 🖥️ Rendering: SSR, hydration, and what stays client-side
 
-| Route           | Mode                      | Why                                         |
-| --------------- | ------------------------- | ------------------------------------------- |
-| `/documents`    | 🟢 `RenderMode.Server`    | The card list is in the first HTML response |
-| everything else | ⚪ `RenderMode.Prerender` | Static shell                                |
+| Route           | Mode                       | Why                                                                               |
+| --------------- | -------------------------- | --------------------------------------------------------------------------------- |
+| `/`             | 🟢 redirect → `/documents` | `302` from the server; one canonical list URL                                     |
+| `/documents`    | 🟢 `RenderMode.Server`     | The card list is in the first HTML response                                       |
+| everything else | 🟢 `RenderMode.Server`     | Renders the app's own 404 page — a `**` Prerender entry produced no routes at all |
 
 ```mermaid
 sequenceDiagram
@@ -256,7 +267,7 @@ curl -s http://localhost:3700/api/documents | jq 'length'   # → 4
 
 ```mermaid
 flowchart TD
-    E2E["🎭 24 E2E scenarios<br/>Chromium · Firefox · WebKit<br/><i>happy paths, a11y, keyboard, SSR</i>"]
+    E2E["🎭 27 E2E scenarios<br/>Chromium · Firefox · WebKit<br/><i>happy paths, a11y, keyboard, SSR, routing</i>"]
     INT["🔗 9 integration tests<br/><i>real store + real service, only HTTP faked</i>"]
     UNIT["⚡ 56 unit tests<br/><i>components, store, service, validators</i>"]
     E2E --- INT --- UNIT
@@ -264,15 +275,15 @@ flowchart TD
 
 | Suite       | Files                           |  Tests | What it protects                                     |
 | ----------- | ------------------------------- | -----: | ---------------------------------------------------- |
-| API service | `document-api.service.spec.ts`  |      6 | verbs, URLs, bodies, 400/500/network errors          |
-| Store       | `documents.store.spec.ts`       |      8 | state transitions, in-flight loading, error clearing |
+| API service | `document-api.service.spec.ts`  |      9 | verbs, URLs, bodies, 400/500/network, contract check |
+| Store       | `documents.store.spec.ts`       |     11 | state transitions, stale loads, error details        |
 | Form        | `document-form.spec.ts`         |     16 | validation matrix, submit/reset, ARIA wiring         |
 | Page states | `documents-page.spec.ts`        |     13 | 4 states, retry, filters, clear                      |
 | Card        | `document-card.spec.ts`         |      3 | text badge, UTC date                                 |
 | Element     | `document-badge.spec.ts`        |      8 | registration, shadow root, attribute changes         |
 | Integration | `documents.integration.spec.ts` |      9 | API → DOM, loading, retry, submit, double-submit     |
 | App shell   | `app.spec.ts`                   |      2 | renders the brand                                    |
-| **Total**   | **8 files**                     | **65** |                                                      |
+| **Total**   | **8 files**                     | **71** |                                                      |
 
 **Deliberate duplication rules** — so the pyramid does not collapse into one flat blob:
 
@@ -308,7 +319,7 @@ Cold load of `/documents` — CPU throttled **4×**, **Fast 4G**, 1440×900, 3 r
 | Cumulative Layout Shift          |              **0** | < 0.1                       |
 | Longest long task                |          **59 ms** | < 200 ms                    |
 | JS heap used                     |         **3.8 MB** | —                           |
-| Initial bundle (raw / transfer)  | **305 kB / 88 kB** | warn 500 kB                 |
+| Initial bundle (raw / transfer)  | **320 kB / 88 kB** | warn 350 kB                 |
 | `facttrail-document-badge` chunk |   **4.79 kB lazy** | never in the initial bundle |
 
 Reproduce it yourself:
@@ -368,15 +379,16 @@ node scripts/measure-performance.mjs
 
 Listed honestly, because a green CI does not mean "ready for production".
 
-| #   | Limitation                                                                                                                                                                                                                   |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | 🐣 **The mock API is development only** — no authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                                     |
-| 2   | 🖥️ **E2E runs against the dev server.** SSR works only because `ng serve` proxies `/api`; a production `node dist/web/server/server.mjs` has no such proxy, so a real deployment needs an absolute API URL or its own proxy. |
-| 3   | 🧩 **The custom element is not independently distributable.** It ships inside this app's bundle and depends on its Angular runtime; a standalone build is out of scope.                                                      |
-| 4   | 📦 **`packages/shared-ui` is a workspace skeleton only** — the package is wired into the workspace but no components have been migrated into it.                                                                             |
-| 5   | ⌨️ **macOS WebKit does not Tab to buttons** unless Full Keyboard Access is enabled. One `test.fixme` documents it; Chromium and Firefox assert the full Tab order.                                                           |
-| 6   | 📈 **Change-detection profiling was not measured.** Angular DevTools cannot be driven from Playwright and no manual session was recorded.                                                                                    |
-| 7   | 🧠 **`loading` / `error` are shared between loading and saving** (finding M1 in the code review) — deliberately deferred; the UI compensates with display rules.                                                             |
+| #   | Limitation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 🐣 **The mock API is development only** — no authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                                                                                                                                                                                                                                                                                                     |
+| 2   | 🖥️ **E2E runs against the dev server.** The production SSR bundle (`node dist/web/server/server.mjs`) is smoke-tested in CI — `/healthz`, `/documents`, the `/` redirect and the 404 page — but nothing deploys it. It still needs two env vars to be useful: `API_BASE_URL` (an absolute origin, because there is no dev-server proxy) and `ALLOWED_HOSTS` (the host allow-list; `angular.json` allow-lists only `localhost`/`127.0.0.1`, and an empty list makes every request a **400**). |
+| 3   | 🧩 **The custom element is not independently distributable.** It ships inside this app's bundle and depends on its Angular runtime; a standalone build is out of scope.                                                                                                                                                                                                                                                                                                                      |
+| 4   | 📦 **`packages/shared-ui` is a workspace skeleton only** — the package is wired into the workspace but no components have been migrated into it.                                                                                                                                                                                                                                                                                                                                             |
+| 5   | ⌨️ **macOS WebKit does not Tab to buttons** unless Full Keyboard Access is enabled. One `test.fixme` documents it; Chromium and Firefox assert the full Tab order.                                                                                                                                                                                                                                                                                                                           |
+| 6   | 📈 **Change-detection profiling was not measured.** Angular DevTools cannot be driven from Playwright and no manual session was recorded.                                                                                                                                                                                                                                                                                                                                                    |
+| 7   | 🧠 **`loading` / `error` are shared between loading and saving** (finding M1 in the code review) — deliberately deferred; the UI compensates with display rules.                                                                                                                                                                                                                                                                                                                             |
+| 8   | 🔐 **The server's CSP allows inline scripts** (`script-src 'self' 'unsafe-inline'`) because Angular's SSR bootstrap and event replay emit them. Everything else is locked down (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`). A per-request nonce is the stricter follow-up.                                                                                                                                                                                         |
 
 ---
 
@@ -394,10 +406,10 @@ flowchart LR
     G -->|any red| B["⛔ merge blocked"]
 ```
 
-| Job       | Steps                                                                                                           | Typical duration |
-| --------- | --------------------------------------------------------------------------------------------------------------- | ---------------: |
-| `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build                 |        **≈30 s** |
-| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |       **≈2 min** |
+| Job       | Steps                                                                                                                  | Typical duration |
+| --------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------: |
+| `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build → production SSR smoke |        **≈30 s** |
+| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report`        |       **≈2 min** |
 
 Least privilege by design: `permissions: contents: read`, `persist-credentials: false`, `HUSKY: 0`,
 no secrets, no deployment, no `pull_request_target`. Concurrency cancels superseded runs on pull
@@ -416,11 +428,11 @@ pushing a deliberately failing test: `quality` went red and the PR became unmerg
 | Framework          | Angular 22 (standalone, zoneless, OnPush by default)                             |
 | State              | `@ngrx/signals` 22 (`signalStore`, `withState` / `withComputed` / `withMethods`) |
 | Forms              | Reactive Forms with typed `FormGroup` + custom validator                         |
-| SSR                | `@angular/ssr`, `provideClientHydration()`, `withFetch()`                        |
+| SSR                | `@angular/ssr`, `provideClientHydration(withEventReplay())`, `withFetch()`       |
 | Unit / integration | Vitest 5 + `provideHttpClientTesting`                                            |
 | E2E                | Playwright 1.66 (3 engines) + `@axe-core/playwright`                             |
-| Lint / format      | ESLint 10 (flat config) + Prettier 3, enforced by husky + lint-staged            |
-| Types              | TypeScript 6.0 (strict, no `any`, no non-null assertions)                        |
+| Lint / format      | ESLint 10 (flat config, **type-aware**) + Prettier 3, enforced by husky          |
+| Types              | TypeScript 6.0 (`strict`, `strictTemplates`, `noUncheckedIndexedAccess`)         |
 
 ---
 

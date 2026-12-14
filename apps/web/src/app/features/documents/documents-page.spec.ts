@@ -1,4 +1,4 @@
-import { Signal, signal } from '@angular/core';
+import { Signal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { LegalDocument } from './document.model';
@@ -7,6 +7,7 @@ import { DocumentsStore } from './documents.store';
 
 interface FakeStore {
   documents: Signal<LegalDocument[]>;
+  documentCount: Signal<number>;
   loading: Signal<boolean>;
   error: Signal<string | null>;
   loadDocuments: ReturnType<typeof vi.fn>;
@@ -45,8 +46,10 @@ describe('DocumentsPage', () => {
       error?: string | null;
     } = {},
   ): { fixture: ComponentFixture<DocumentsPage>; component: DocumentsPage; store: FakeStore } {
+    const documents = signal(options.documents ?? docs);
     const store: FakeStore = {
-      documents: signal(options.documents ?? docs),
+      documents,
+      documentCount: computed(() => documents().length),
       loading: signal(options.loading ?? false),
       error: signal(options.error ?? null),
       loadDocuments: vi.fn(() => Promise.resolve()),

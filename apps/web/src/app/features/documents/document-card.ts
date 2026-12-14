@@ -4,7 +4,6 @@ import { LegalDocument } from './document.model';
 
 @Component({
   selector: 'app-document-card',
-  standalone: true,
   imports: [DatePipe],
   templateUrl: './document-card.html',
   styleUrl: './document-card.scss',

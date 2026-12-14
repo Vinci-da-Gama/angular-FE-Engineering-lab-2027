@@ -20,16 +20,21 @@ estimated. Anything not measured is written as **Not measured**.
 
 | Chunk                                       | Raw           | Estimated transfer |
 | ------------------------------------------- | ------------- | ------------------ |
-| `chunk-4DLUBGTG.js` (vendor)                | 177.83 kB     | 52.84 kB           |
-| `main-2WATLA5O.js`                          | 87.02 kB      | 22.55 kB           |
-| `chunk-DUBBD7BV.js`                         | 39.31 kB      | 11.92 kB           |
+| `main-VBXP3AYO.js` (app + framework)        | 318.95 kB     | 87.83 kB           |
 | `styles-SFAF7XYL.css`                       | 1.22 kB       | 0.50 kB            |
-| **Initial total**                           | **305.38 kB** | **87.80 kB**       |
-| `chunk-TRXWHDY4.js` (lazy `documents-page`) | 67.87 kB      | 15.15 kB           |
-| `chunk-UE2JGFCD.js` (lazy `elements`)       | 4.79 kB       | 1.63 kB            |
+| **Initial total**                           | **320.17 kB** | **88.33 kB**       |
+| `chunk-CBgE0Znf.js` (lazy `documents-page`) | 68.86 kB      | 15.44 kB           |
+| `chunk-J24FcAE8.js` (lazy `elements`)       | 4.83 kB       | 1.65 kB            |
+| `chunk-Cfw724jy.js` (lazy `not-found`)      | 0.85 kB       | 0.85 kB            |
 
-Budgets in `angular.json`: `initial` warns at 500 kB, errors at 1 MB → **305.38 kB, no warning**.
-`anyComponentStyle` warns at 4 kB — no component style budget warning was reported.
+Budgets in `angular.json`: `initial` warns at **350 kB**, errors at **400 kB** → **320.17 kB, no
+warning** (the budgets used to sit at 500 kB / 1 MB, which 305 kB could never trip).
+
+> **Delta vs the original measurement**: +14.8 kB raw / +0.5 kB transfer. It is
+> `provideClientHydration(withEventReplay())` — the event-replay runtime that stops clicks made
+> before hydration from being swallowed. Paid knowingly; the budgets were tightened at the same
+> time so the next 15 kB is a conversation, not a surprise.
+> `anyComponentStyle` warns at 4 kB — no component style budget warning was reported.
 
 ---
 
@@ -83,7 +88,7 @@ Budgets in `angular.json`: `initial` warns at 500 kB, errors at 1 MB → **305.3
   host would ship ~87.8 kB. At 4 Mbps, 2.3 MB alone costs ≈4.6 s, which matches the 4.68 s figure.
   **The gap is an artifact of `ng serve`, not of the application bundle.**
 - **Proposed change**: **none**. The evidence points at the serving layer, and the production build is
-  305.38 kB initial / 87.80 kB transfer, well inside budget. Optimising application code to fix a
+  320.17 kB initial / 88.33 kB transfer, well inside budget. Optimising application code to fix a
   dev-server artifact would be premature optimisation.
 - **Expected benefit**: directionally, hydration should drop to the same order as LCP once the page is
   served the production bundles; the exact figure is **Not measured** because a production SSR host
