@@ -216,9 +216,9 @@ automation catches only a subset, and the 12 manual screen-reader items in
 
 - **Local**: husky `pre-commit` → `pnpm exec lint-staged` → Prettier on staged files.
 - **Remote**: `.github/workflows/ci.yml`, two jobs named `quality` and `e2e`.
-  `quality` = frozen-lockfile install, ESLint, Prettier check, unit tests, production build (≈25 s).
+  `quality` = frozen-lockfile install, ESLint, Prettier check, unit tests, production build (≈30 s).
   `e2e` = install, three Playwright engines with `--with-deps`, the full suite, HTML report artifact
-  (≈1 min 40 s).
+  (≈2 min).
 - **Gate**: branch protection on `master` requires both checks before merging, `enforce_admins` on.
 - **Dependency drift**: `.github/dependabot.yml` opens weekly grouped PRs for the pnpm workspace
   (Angular kept in one PR, toolchain in another) and for the pinned workflow actions.
