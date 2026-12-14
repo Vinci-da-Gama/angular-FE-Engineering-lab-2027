@@ -1,11 +1,10 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { LegalDocument } from './document.model';
 
 @Component({
   selector: 'app-document-card',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DatePipe],
   templateUrl: './document-card.html',
   styleUrl: './document-card.scss',

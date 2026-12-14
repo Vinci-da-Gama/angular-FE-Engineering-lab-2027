@@ -1,10 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ViewEncapsulation,
-  computed,
-  input,
-} from '@angular/core';
+import { Component, ViewEncapsulation, computed, input } from '@angular/core';
 import { DOCUMENT_STATUSES } from '../features/documents/document.model';
 
 /**
@@ -15,7 +9,6 @@ import { DOCUMENT_STATUSES } from '../features/documents/document.model';
 @Component({
   selector: 'app-document-badge',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.ShadowDom,
   template: `<span [class]="badgeClass()" part="badge">{{ label() }}</span>`,
   styles: [

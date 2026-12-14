@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { DocumentCard } from './document-card';
 import { DocumentForm } from './document-form';
 import { DOCUMENT_TYPES, DocumentType } from './document.model';
@@ -15,7 +7,6 @@ import { DocumentsStore } from './documents.store';
 @Component({
   selector: 'app-documents-page',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DocumentCard, DocumentForm],
   templateUrl: './documents-page.html',
   styleUrl: './documents-page.scss',
