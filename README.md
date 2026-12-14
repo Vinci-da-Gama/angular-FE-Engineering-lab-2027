@@ -1,54 +1,364 @@
-# angular-FE-Engineering-lab-2027
+<div align="center">
 
-Angular 22 standalone application (pnpm monorepo) with SSR, hydration, NgRx SignalStore,
-Reactive Forms and a small Node mock API.
+# 🗂️ FactTrail — Document Review Lab
 
-## Scripts (run from the repo root)
+**An Angular 22 document-review dashboard: server rendered, type safe, accessible, and measured.**
 
-| Script                              | What it does                                                         |
-| ----------------------------------- | -------------------------------------------------------------------- |
-| `pnpm dev`                          | Dev server on http://localhost:3600 (proxies `/api` to the mock API) |
-| `pnpm mock:api`                     | Mock API on http://localhost:3700                                    |
-| `pnpm build`                        | Production build (SSR)                                               |
-| `pnpm test`                         | Unit tests (Vitest)                                                  |
-| `pnpm e2e`                          | Playwright E2E (starts the mock API and dev server automatically)    |
-| `pnpm lint`                         | ESLint                                                               |
-| `pnpm format` / `pnpm format:check` | Prettier write / check                                               |
+<sub>pnpm monorepo · standalone components · NgRx SignalStore · Reactive Forms · Vitest · Playwright</sub>
 
-## Rendering modes (`apps/web/src/app/app.routes.server.ts`)
+</div>
 
-- `/documents` uses **`RenderMode.Server`** (per-request SSR).
-- Everything else falls back to `RenderMode.Prerender`.
+---
 
-### Why `/documents` is server rendered
+## ✨ What this is
 
-The initial document list is rendered on the server, so the HTML already contains the cards
-before any JavaScript runs. The browser then hydrates that markup and takes over the
-interactive parts (search, type filter, the reactive form).
+A small but complete slice of a legal-document review UI. It is not a tutorial skeleton — every
+decision in it was measured, tested, and written down.
 
-Verified in development (`pnpm mock:api` + `pnpm dev`):
+|                          |                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------- |
+| 🟢 **What works**        | Browse, search, filter and create documents against a local mock API             |
+| 🎯 **What it proves**    | SSR + hydration, a typed API boundary, business/UI state separation, WCAG 2.2 AA |
+| 📐 **What was measured** | 305 kB initial bundle · LCP 96 ms · CLS 0 · no memory leak over 80 form cycles   |
 
-- `curl -s http://localhost:3600/documents | grep -c '<article'` → **4** (the seeded documents).
-- No `HTMLElement is not defined` in the dev-server output.
-- No `NG05xx` hydration errors in the browser console (`e2e/ssr.spec.ts` asserts this).
-- With JavaScript disabled the cards are still present (`e2e/ssr.spec.ts` asserts this).
+---
 
-Notes and limitations:
+## 🚀 Quick start
 
-- SSR works because the dev server proxies the relative `/api/documents` request to the mock
-  API on port 3700. A production `node dist/web/server/server.mjs` has no such proxy, so a real
-  deployment would need an absolute API URL or a server-side proxy.
-- The root injector is created per request on the server, so the SignalStore state does not
-  leak between requests.
-- Previously this route used `RenderMode.Client` to avoid a prerender timeout. Switching to
-  `RenderMode.Server` fixes the timeout differently: the build no longer prerenders the route
-  at all, it renders per request instead.
+```bash
+pnpm install
 
-## Angular Element
+pnpm mock:api   # terminal 1 → http://localhost:3700
+pnpm dev        # terminal 2 → http://localhost:3600/documents
+```
 
-`facttrail-document-badge` is registered in the browser only (`provideAppInitializer` +
-`isPlatformBrowser`). `@angular/elements` is loaded with a dynamic `import()` because it
-extends `HTMLElement` at module scope and would crash Node during SSR.
+Open **http://localhost:3600/documents** 🎉
 
-The element is **not** used in page templates; the cards use a plain styled `<span>` badge so
-the status text is visible in server-rendered HTML.
+<details>
+<summary>First-time E2E setup — install the browser binaries</summary>
+
+```bash
+pnpm exec playwright install chromium firefox webkit
+```
+
+</details>
+
+### Prerequisites
+
+| Tool       | Required                                  | Notes                                                     |
+| ---------- | ----------------------------------------- | --------------------------------------------------------- |
+| Node.js    | `^22.22.3` \|\| `^24.15.0` \|\| `^26.0.0` | Angular 22 dropped Node 20                                |
+| pnpm       | `10.33.0`                                 | pinned by `packageManager` — `corepack enable` handles it |
+| TypeScript | `>=6.0 <6.1`                              | Angular 22 only accepts TypeScript 6.0.x                  |
+
+> ⚠️ Run `pnpm exec tsc` (or `npx tsc`), never a global `tsc` — a global TypeScript 7 will not
+> type-check this project.
+
+---
+
+## 🧭 Architecture
+
+```mermaid
+flowchart LR
+    subgraph UI["🖼️ Presentation"]
+        P["DocumentsPage<br/><i>signals · computed</i>"]
+        C["DocumentCard<br/><i>input.required, no store</i>"]
+        F["DocumentForm<br/><i>Reactive Forms</i>"]
+    end
+
+    subgraph STATE["🧠 Business state"]
+        S["DocumentsStore<br/><i>NgRx SignalStore</i>"]
+    end
+
+    subgraph CORE["🔌 API boundary"]
+        A["DocumentApiService<br/><i>HttpClient</i>"]
+    end
+
+    P -->|"reads"| S
+    P --> C
+    P --> F
+    F -->|"addDocument()"| S
+    S -->|"getDocuments / createDocument"| A
+    A --> URL["/api/documents"]
+    URL --> PROXY["ng serve proxy"]
+    PROXY --> MOCK["🐣 Mock API :3700"]
+```
+
+**The rule:** UI state lives in the component, business state lives in the store, and _only_ the
+service knows a URL exists. Components never import `HttpClient`, and only the store touches
+`patchState`.
+
+### Who owns which state?
+
+| State                                 | Owner                        | Why                                                    |
+| ------------------------------------- | ---------------------------- | ------------------------------------------------------ |
+| `documents`, `loading`, `error`       | 🧠 `DocumentsStore`          | Shared, survives the component, is the source of truth |
+| `query`, `selectedType`, `isFormOpen` | 🖼️ `DocumentsPage` signals   | Pure UI, disposable with the view                      |
+| `filteredDocuments`                   | 🖼️ `computed`                | Derived — never stored, never out of sync              |
+| `form` value / validity / touched     | 📝 `DocumentForm`            | Local to the form                                      |
+| `dateValue` (UTC)                     | 🖼️ `DocumentCard` `computed` | Presentation concern                                   |
+
+### Layers at a glance
+
+```
+apps/web/src/app/
+├── core/api/          🔌 DocumentApiService — URLs and types only, errors propagate
+├── features/documents/
+│   ├── document.model.ts      📦 DOCUMENT_TYPES / STATUSES const arrays → derived types
+│   ├── documents.store.ts     🧠 SignalStore: state, computed, async methods
+│   ├── documents-page.*       🖼️ Page: toolbar, 4 exclusive states, form mount
+│   ├── document-card.*        🎴 Presentational card, Shadow-free, text badge
+│   ├── document-form.*        📝 Typed reactive form, accessible errors
+│   └── testing/               🧪 Shared fixtures (fixed dates, factory function)
+└── elements/          🧩 facttrail-document-badge custom element (browser only)
+```
+
+---
+
+## 🖥️ Rendering: SSR, hydration, and what stays client-side
+
+| Route           | Mode                      | Why                                         |
+| --------------- | ------------------------- | ------------------------------------------- |
+| `/documents`    | 🟢 `RenderMode.Server`    | The card list is in the first HTML response |
+| everything else | ⚪ `RenderMode.Prerender` | Static shell                                |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as 🌐 Browser
+    participant D as 🖥️ Dev server (Node)
+    participant A as 🐣 Mock API
+
+    B->>D: GET /documents
+    D->>A: GET /api/documents
+    A-->>D: 4 documents
+    D-->>B: HTML already containing the 4 cards + TransferState
+    Note over B: First paint = server HTML (LCP 96 ms)
+    B->>B: Hydration reuses that DOM
+    Note over B: No second /api/documents request<br/>(transfer cache hit)
+    B->>B: 🔍 search · filter · 📝 form · ⌨️ focus
+```
+
+**Server rendered** 🟢 — the page shell, the toolbar, the document cards, status badges, UTC dates.
+
+**Client only** 🔵 — search and filter events, opening and submitting the form, moving focus to the
+first invalid control, and registering the custom element.
+
+> ℹ️ SSR only works here because the dev server proxies the relative `/api/documents` call to the
+> mock API. A production `node dist/web/server/server.mjs` has no such proxy — it needs an absolute
+> API URL or a server-side proxy. That limitation is deliberate and documented, not hidden.
+
+---
+
+## 🎛️ The four UI states are mutually exclusive
+
+```mermaid
+stateDiagram-v2
+    [*] --> Loading: DocumentsPage created
+    Loading --> List: documents.length > 0
+    Loading --> EmptyNoDocs: 0 documents, no error
+    Loading --> LoadError: request failed
+    LoadError --> Loading: 🔁 Retry
+    List --> NoMatch: filters match nothing
+    NoMatch --> List: 🧹 Clear filters
+    List --> List: ➕ add document
+```
+
+Two subtle rules worth knowing:
+
+- **The skeleton only appears when there is nothing on screen yet** (`loading && total === 0`).
+  Otherwise adding a document would replace the list with skeletons and flicker.
+- **The page error banner is suppressed while the form is open**, because the form already
+  announces the error in its own `role="alert"`.
+
+---
+
+## 🧩 The Angular Element
+
+`facttrail-document-badge` is a real custom element with an **open shadow root**, registered in the
+browser only.
+
+```mermaid
+flowchart TD
+    INIT["provideAppInitializer"] --> Q{"isPlatformBrowser?"}
+    Q -->|"no (SSR)"| NOTHING["🛑 do nothing"]
+    Q -->|"yes"| CHK{"customElements.get(tag)?"}
+    CHK -->|"already defined"| SKIP["return false"]
+    CHK -->|"not defined"| IMP["await import('@angular/elements')"]
+    IMP --> CHK2{"defined meanwhile?"}
+    CHK2 -->|"yes"| SKIP
+    CHK2 -->|"no"| DEF["customElements.define()"]
+```
+
+Why the dynamic `import()`: `@angular/elements` executes `class NgElement extends HTMLElement` at
+module scope, which **crashes Node during SSR** (`HTMLElement is not defined`). It must never be
+statically imported.
+
+> 🧠 The element is _not_ used in page templates. Angular does not server-render shadow-DOM content,
+> so a card badge made from it would lose its status text with JavaScript disabled. The cards keep a
+> plain, styled `<span>` instead. (Measured consequence: the element ships as a **4.79 kB lazy
+> chunk**, never in the initial bundle.)
+
+---
+
+## 📜 Scripts
+
+| Script                                 | What it does                                                   |
+| -------------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev` 🟢                          | Dev server on **:3600**, proxies `/api` → **:3700**            |
+| `pnpm mock:api` 🐣                     | In-memory mock API on **:3700** (`node:http`, no dependencies) |
+| `pnpm build` 📦                        | Production build with SSR                                      |
+| `pnpm test` 🧪                         | Unit + integration tests (Vitest)                              |
+| `pnpm e2e` 🎭                          | Playwright — starts the mock API and dev server automatically  |
+| `pnpm lint` 🔍                         | ESLint (flat config, `@angular-eslint`)                        |
+| `pnpm format` / `pnpm format:check` ✨ | Prettier write / verify                                        |
+
+### Mock API
+
+| Method | Path             | Behaviour                                            |
+| ------ | ---------------- | ---------------------------------------------------- |
+| `GET`  | `/api/documents` | `200` + 4 seeded documents                           |
+| `POST` | `/api/documents` | `201` + generated id, or `400` with per-field errors |
+
+```bash
+curl -s http://localhost:3700/api/documents | jq 'length'   # → 4
+```
+
+> ⚠️ The mock API is a **development tool**: in-memory, unauthenticated, no persistence. It must
+> never be deployed.
+
+---
+
+## 🧪 Testing
+
+```mermaid
+flowchart TD
+    E2E["🎭 24 E2E scenarios<br/>Chromium · Firefox · WebKit<br/><i>happy paths, a11y, keyboard, SSR</i>"]
+    INT["🔗 9 integration tests<br/><i>real store + real service, only HTTP faked</i>"]
+    UNIT["⚡ 56 unit tests<br/><i>components, store, service, validators</i>"]
+    E2E --- INT --- UNIT
+```
+
+| Suite       | Files                           |  Tests | What it protects                                     |
+| ----------- | ------------------------------- | -----: | ---------------------------------------------------- |
+| API service | `document-api.service.spec.ts`  |      6 | verbs, URLs, bodies, 400/500/network errors          |
+| Store       | `documents.store.spec.ts`       |      8 | state transitions, in-flight loading, error clearing |
+| Form        | `document-form.spec.ts`         |     16 | validation matrix, submit/reset, ARIA wiring         |
+| Page states | `documents-page.spec.ts`        |     13 | 4 states, retry, filters, clear                      |
+| Card        | `document-card.spec.ts`         |      3 | text badge, UTC date                                 |
+| Element     | `document-badge.spec.ts`        |      8 | registration, shadow root, attribute changes         |
+| Integration | `documents.integration.spec.ts` |      9 | API → DOM, loading, retry, submit, double-submit     |
+| App shell   | `app.spec.ts`                   |      2 | renders the brand                                    |
+| **Total**   | **8 files**                     | **65** |                                                      |
+
+**Deliberate duplication rules** — so the pyramid does not collapse into one flat blob:
+
+| Concern                 | Where it is tested | Not tested in E2E                  |
+| ----------------------- | ------------------ | ---------------------------------- |
+| Every validation branch | Unit               | —                                  |
+| All four UI states      | Unit + integration | —                                  |
+| Filter combinations     | Unit + integration | only "can search / filter / clear" |
+| Real browser behaviour  | —                  | E2E only                           |
+
+```bash
+pnpm test --watch=false   # non-watch, for CI
+pnpm e2e                  # 24 scenarios × 3 engines, axe on Chromium only → 62 runs
+```
+
+> 🎭 axe runs on **Chromium only** — it inspects the DOM and computed styles, so repeating the scan
+> in three engines costs time and adds nothing. Firefox and WebKit skip `@axe`-tagged tests via
+> `grepInvert`.
+>
+> 📝 Exactly **one** `test.fixme` exists: macOS WebKit does not put buttons in the Tab order unless
+> Full Keyboard Access is enabled. It is documented in the test, not silently skipped.
+
+---
+
+## 📊 Measured performance
+
+Cold load of `/documents` — CPU throttled **4×**, **Fast 4G**, 1440×900, 3 runs, median.
+
+| Metric                           |             Median | 🎯 Budget                   |
+| -------------------------------- | -----------------: | --------------------------- |
+| First Contentful Paint           |          **96 ms** | —                           |
+| Largest Contentful Paint         |          **96 ms** | < 2.5 s                     |
+| Cumulative Layout Shift          |              **0** | < 0.1                       |
+| Longest long task                |          **59 ms** | < 200 ms                    |
+| JS heap used                     |         **3.8 MB** | —                           |
+| Initial bundle (raw / transfer)  | **305 kB / 88 kB** | warn 500 kB                 |
+| `facttrail-document-badge` chunk |   **4.79 kB lazy** | never in the initial bundle |
+
+Reproduce it yourself:
+
+```bash
+pnpm mock:api
+pnpm --dir apps/web exec ng serve --configuration production --port 3600
+node scripts/measure-performance.mjs
+```
+
+> 📌 Full evidence, including the memory-churn experiment (20 / 40 / 80 form cycles → sub-linear
+> heap growth, flat DOM and listener counts) is in **[`docs/performance-report.md`](docs/performance-report.md)**.
+> Anything not measured is marked _Not measured_ there — no invented numbers.
+
+---
+
+## ♿ Accessibility
+
+| Check                                  | Result                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| axe-core, WCAG 2.0/2.1/2.2 **AA** tags | 🟢 **0 violations** on 5 states                                                                  |
+| Lowest text contrast                   | 🟢 **5.91 : 1** (needs 4.5)                                                                      |
+| Smallest interactive target            | 🟢 **44 px** (needs 44)                                                                          |
+| Status meaning                         | 🟢 Text, never colour alone                                                                      |
+| Keyboard                               | 🟢 Tab order, Enter to open/submit, focus to first invalid control, focus returns to the trigger |
+| Forms                                  | 🟢 `label`/`for`/`id`, `aria-invalid`, `aria-describedby`, `role="alert"`, `novalidate`          |
+
+Automation cannot prove usability, so a manual screen-reader checklist exists:
+**[`docs/accessibility-manual-check.md`](docs/accessibility-manual-check.md)** — its 12 VoiceOver
+items are still marked _Not performed_ and need a human.
+
+---
+
+## 🩺 Design decisions, written down
+
+| Decision                                           | Why                                                                                                                                  | Record                                          |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `/documents` is **server rendered**                | Cards in the first HTML response; measured LCP 96 ms, 0 hydration errors, 0 repeat API calls                                         | Section **🖥️ Rendering** above                  |
+| Dates are formatted in **UTC**                     | `DatePipe` parses `2026-12-14` as _local_ midnight, which shifts a day when formatted in UTC — we build the `Date` in UTC explicitly | `document-card.ts`                              |
+| **One** `loading` flag                             | Simplest thing that works; a known limitation, recorded as Major M1 in the review                                                    | [`docs/code-review.md`](docs/code-review.md)    |
+| `firstValueFrom`, not `rxMethod`                   | `addDocument()` must return success/failure to the form; simpler to test. Cost: no automatic request cancellation                    | `documents.store.ts`                            |
+| Cards use a `<span>` badge, not the custom element | SSR does not render shadow-DOM content → status text would vanish without JS                                                         | [`docs/code-review.md`](docs/code-review.md) R1 |
+| CSS Grid with explicit breakpoints                 | `auto-fill` cannot guarantee the required 3 / 2 / 1 columns; `minmax(0, 1fr)` prevents long titles widening a track                  | `documents-page.scss`                           |
+
+---
+
+## 📚 Documentation
+
+| Document                                                                      | Contents                                                                              |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 📊 [`docs/performance-report.md`](docs/performance-report.md)                 | Bundle breakdown, paint metrics, hydration timing, memory churn                       |
+| 🎨 [`docs/visual-qa.md`](docs/visual-qa.md)                                   | 12 screenshots reviewed, measured contrast, 1 defect fixed, false positives dismissed |
+| 🔎 [`docs/code-review.md`](docs/code-review.md)                               | Severity-rated findings, one fix, two rejected suggestions                            |
+| ♿ [`docs/accessibility-manual-check.md`](docs/accessibility-manual-check.md) | Manual VoiceOver checklist                                                            |
+| 🛠️ `scripts/`                                                                 | `measure-performance.mjs`, `capture-visual-qa.mjs` — no extra dependencies            |
+
+---
+
+## 🧰 Toolchain
+
+| Layer              | Tool                                                                             |
+| ------------------ | -------------------------------------------------------------------------------- |
+| Framework          | Angular 22 (standalone, zoneless, OnPush by default)                             |
+| State              | `@ngrx/signals` 22 (`signalStore`, `withState` / `withComputed` / `withMethods`) |
+| Forms              | Reactive Forms with typed `FormGroup` + custom validator                         |
+| SSR                | `@angular/ssr`, `provideClientHydration()`, `withFetch()`                        |
+| Unit / integration | Vitest 5 + `provideHttpClientTesting`                                            |
+| E2E                | Playwright 1.66 (3 engines) + `@axe-core/playwright`                             |
+| Lint / format      | ESLint 10 (flat config) + Prettier 3, enforced by husky + lint-staged            |
+| Types              | TypeScript 6.0 (strict, no `any`, no non-null assertions)                        |
+
+---
+
+<div align="center">
+<sub>Built as an engineering lab: every claim above is backed by a test, a measurement, or a document.</sub>
+</div>

@@ -59,7 +59,7 @@
       <p class="empty__title">No documents match your search.</p>
       <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
     </div>
-  } @else {
+  } @else if (totalCount() > 0) {
     <p class="status" role="status">
       Showing {{ filteredDocuments().length }} of {{ totalCount() }} documents
     </p>
