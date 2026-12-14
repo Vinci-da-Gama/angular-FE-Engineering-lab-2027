@@ -38,6 +38,15 @@ methods; they never write state. This is enforced, not just documented:
   simpler, easier to test, and lets `addDocument()` return `boolean` so the form knows whether to
   close. The cost is **no automatic cancellation** — two overlapping loads would both complete and
   the later result wins.
+- ℹ️ **A reactive-method alternative was built and deliberately not adopted.** The branch
+  `rxMethodswitchMap` (commit `3fc3887`) replaces both calls with
+  `rxMethod` + `switchMap` from `@ngrx/signals/rxjs-interop` (no new dependency), and adds a test
+  proving that a superseded load is cancelled — its late response is discarded. It is **not merged**
+  because `/documents` loads the list exactly once per page view: with no second load to cancel,
+  `switchMap` never changes behaviour and the extra indirection buys nothing. `addDocument` keeps
+  returning an observable there, because `switchMap` on a write would cancel an in-flight save.
+  Adopt it only if the page starts re-loading concurrently (polling, repeated refresh, reactive
+  filters). The branch has never been merged, so the code and this document agree on `master`.
 - ⚠️ **Known limitation (not fixed):** `loading` and `error` are shared by loading and saving.
   `DocumentsPage` compensates with UI rules (`isLoadingEmpty`, `showPageError` at
   `documents-page.ts:48` and `:51`), but after a failed _load_ the user can open the form and see
