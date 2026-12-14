@@ -93,3 +93,22 @@ test('returns focus to the Add document button after a successful submit', async
   await expect(page.getByLabel('Document title', { exact: true })).toBeHidden();
   await expect(addButton).toBeFocused();
 });
+
+test('the skip link is the first tab stop and moves focus into main', async ({
+  page,
+  browserName,
+}) => {
+  // Same macOS WebKit behaviour as the button Tab-order test below: Tab skips links too
+  // unless "Press Tab to highlight each item on a webpage" is enabled. Chromium and
+  // Firefox assert the real keyboard order.
+  test.fixme(browserName === 'webkit', 'macOS WebKit skips links in the Tab order');
+
+  await gotoDocuments(page);
+
+  await page.keyboard.press('Tab');
+  const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+  await expect(skipLink).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#main-content')).toBeFocused();
+});

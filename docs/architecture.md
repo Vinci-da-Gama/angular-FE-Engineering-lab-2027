@@ -72,6 +72,20 @@ already passed validation is handed to `addDocument()`.
 
 ---
 
+## Dates are formatted in UTC
+
+**Where** — `document-card.ts` builds the `Date` with `Date.UTC(...)` and renders it through
+`dateValue() | date: 'mediumDate' : 'UTC'`.
+
+**Why** — `DatePipe` parses a bare `2026-12-14` as _local_ midnight, so formatting in UTC shifts the
+day for anyone east of Greenwich. A card must show the date the API sent, on the server and in the
+browser alike; a `2026-11-02` document is 2 November everywhere.
+
+**Trade-off** — none worth naming: the field is a calendar date, not an instant, so there is no
+time zone to preserve.
+
+---
+
 ## SSR and hydration — **Plan A**
 
 **Where** — `app.routes.server.ts` sets both `/documents` and the catch-all to `RenderMode.Server`.
@@ -220,6 +234,11 @@ association, `aria-invalid` + `aria-describedby` on invalid controls, `role="ale
 `role="status"` for the results counter and loading text, visible `:focus-visible` outlines, ≥44 px
 targets, and contrast ≥ 5.91:1 on every token pair.
 
+**Skip link** — `app.html` opens with `<a class="skip-link" href="#main-content">`, off-screen until
+it takes focus (`:focus`, not `:focus-visible`), and `main` carries `tabindex="-1"` so the link can
+actually move focus there. `e2e/keyboard.spec.ts` asserts it is the first tab stop and that Enter
+lands focus on `#main-content`.
+
 **Honest status** — automated axe checks pass with **0 violations** under the WCAG 2.2 AA rule set,
 plus keyboard tests and a manual checklist. That is **not** a claim of full WCAG conformance:
 automation catches only a subset, and the 12 manual screen-reader items in
@@ -282,13 +301,14 @@ that index into results need a guard. Two lines, once.
 
 **Where** — `apps/web/src/server.ts`.
 
-| Concern          | What it does                                                                                                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Host allow-list  | `ALLOWED_HOSTS` (comma separated) is merged with the manifest list from `angular.json`                                                                                     |
-| Security headers | CSP (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`), `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy` |
-| Liveness         | `GET /healthz` → `200 {"status":"ok"}` — no Angular render, no API call                                                                                                    |
-| Shutdown         | `SIGTERM` / `SIGINT` close the listener before exiting, so an orchestrator can drain                                                                                       |
-| Noise            | `x-powered-by` disabled                                                                                                                                                    |
+| Concern          | What it does                                                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host allow-list  | `ALLOWED_HOSTS` (comma separated) is merged with the manifest list from `angular.json`                                                                                        |
+| Security headers | CSP (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `form-action 'self'`), `X-Content-Type-Options`, `Referrer-Policy`, `Cross-Origin-Opener-Policy`    |
+| Liveness         | `GET /healthz` → `200 {"status":"ok"}` — no Angular render, no API call                                                                                                       |
+| Readiness        | `GET /readyz` → `200 {"status":"ready"}`, or `503 {"status":"draining"}` once shutdown started                                                                                |
+| Shutdown         | `SIGTERM` / `SIGINT` flip `/readyz` to 503, keep serving for `SHUTDOWN_GRACE_MS` (default 3 s) so a load balancer can drop the instance, then close idle connections and exit |
+| Noise            | `x-powered-by` disabled                                                                                                                                                       |
 
 **The CSP allows inline scripts, deliberately.** With `script-src 'self'` the production page
 logged three CSP violations — Angular's SSR bootstrap and event-replay scripts are inline — so
@@ -303,12 +323,20 @@ belong to the deployment layer.
 
 ## Quality gates and CI
 
-- **Local**: husky `pre-commit` → `pnpm exec lint-staged` → Prettier on staged files.
+- **Local**: husky `pre-commit` → `pnpm exec lint-staged` → Prettier on staged files; husky
+  `commit-msg` → `commitlint --edit` with `@commitlint/config-conventional`. Merge commits are
+  ignored by the preset's defaults, so GitHub merges stay valid. Verified: a type-less message and
+  a 120-character body line both fail the hook.
+- **Coverage**: `pnpm test:coverage` (v8) with thresholds in `angular.json` — statements 90,
+  branches 85, functions 90, lines 90. Current: **96.00 / 92.02 / 95.08 / 95.35**, so the gate has
+  headroom but will catch a drop. CI runs the suite through this script, so the thresholds are
+  enforced rather than advisory.
 - **Production smoke**: after the build, CI starts `dist/web/server/server.mjs` and asserts
-  `/healthz`, `/documents` (title included), the `/` 302 and the 404 page. These are the four
-  things that were broken or untested while the build stayed green.
+  `/healthz`, `/readyz`, `/documents` (title included), the `/` 302 and the 404 page — then sends
+  `SIGTERM` and asserts `/readyz` answers **503** before the process exits.
 - **Remote**: `.github/workflows/ci.yml`, two jobs named `quality` and `e2e`.
-  `quality` = frozen-lockfile install, ESLint, Prettier check, unit tests, production build (≈30 s).
+  `quality` = frozen-lockfile install, ESLint, Prettier check, tests + coverage thresholds, production
+  build, production SSR smoke (≈30 s).
   `e2e` = install, three Playwright engines with `--with-deps`, the full suite, HTML report artifact
   (≈2 min).
 - **Gate**: branch protection on `master` requires both checks before merging, `enforce_admins` on.

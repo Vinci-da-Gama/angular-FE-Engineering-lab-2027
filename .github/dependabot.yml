@@ -27,8 +27,10 @@ updates:
         patterns:
           - '@playwright/*'
           - '@axe-core/*'
+          - '@commitlint/*'
           - '@eslint/js'
           - '@types/*'
+          - '@vitest/*'
           - eslint
           - typescript-eslint
           - prettier

@@ -56,6 +56,9 @@ const securityHeaders: Record<string, string> = {
 const app = express();
 const angularApp = new AngularNodeAppEngine(allowedHosts.length > 0 ? { allowedHosts } : undefined);
 
+/** Flipped by the shutdown signal handlers; `/readyz` reports it. */
+let draining = false;
+
 app.disable('x-powered-by');
 app.use((_req, res, next) => {
   for (const [name, value] of Object.entries(securityHeaders)) {
@@ -67,6 +70,19 @@ app.use((_req, res, next) => {
 /** Liveness probe: cheap, no Angular render, no API call. */
 app.get('/healthz', (_req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+/**
+ * Readiness probe. Liveness says "the process is alive"; readiness says "send me
+ * traffic". They differ while shutting down: the socket is still open and
+ * `/healthz` still answers, but a load balancer should stop routing here.
+ */
+app.get('/readyz', (_req, res) => {
+  if (draining) {
+    res.status(503).json({ status: 'draining' });
+    return;
+  }
+  res.status(200).json({ status: 'ready' });
 });
 
 /** Serve static files from /browser */
@@ -100,9 +116,22 @@ if (isMainModule(import.meta.url) || process.env['pm_id']) {
     console.log(`Node Express server listening on http://localhost:${port}`);
   });
 
-  // Let an orchestrator stop the container: finish in-flight responses, then exit.
+  // Let an orchestrator stop the container: report not-ready first, keep serving for a
+  // short grace window so the load balancer can observe `/readyz` → 503 and stop sending
+  // traffic, then stop listening and let in-flight responses finish.
   const shutdown = (): void => {
-    server.close(() => process.exit(0));
+    if (draining) {
+      return;
+    }
+    draining = true;
+    const graceMs = Number(process.env['SHUTDOWN_GRACE_MS'] ?? 3000);
+    setTimeout(
+      () => {
+        server.close(() => process.exit(0));
+        server.closeIdleConnections();
+      },
+      Number.isFinite(graceMs) && graceMs >= 0 ? graceMs : 3000,
+    ).unref();
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);

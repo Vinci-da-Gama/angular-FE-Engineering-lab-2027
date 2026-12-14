@@ -46,7 +46,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       # `ng test` exits instead of watching because GitHub Actions sets CI=true.
-      - run: pnpm test
+      # Coverage with thresholds configured in angular.json, so a regression fails the gate.
+      - run: pnpm test:coverage
       - run: pnpm build
 
       # The production SSR bundle differs from the dev server the e2e job drives: it
@@ -56,14 +57,23 @@ jobs:
       - name: Smoke the production SSR server
         run: |
           node apps/web/dist/web/server/server.mjs &
+          server_pid=$!
           for _ in $(seq 1 30); do
             curl -sf -o /dev/null http://localhost:4000/healthz && break
             sleep 1
           done
           curl -sf http://localhost:4000/healthz | grep -q '"status":"ok"'
+          curl -sf http://localhost:4000/readyz | grep -q '"status":"ready"'
           curl -sf http://localhost:4000/documents | grep -q 'Document Review — FactTrail'
           curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/ | grep -q '302'
           curl -sf http://localhost:4000/no-such-page | grep -q 'Page not found'
+
+          # Drain: SIGTERM flips /readyz to 503 while the socket is still open, then
+          # the server exits once the grace window ends.
+          kill -TERM "$server_pid"
+          sleep 1
+          curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/readyz | grep -q '503'
+          wait "$server_pid"
 
   e2e:
     name: e2e
