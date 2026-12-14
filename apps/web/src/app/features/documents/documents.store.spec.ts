@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject, of, throwError } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError } from 'rxjs';
 import { DocumentApiService } from '../../core/api/document-api.service';
 import { LegalDocument } from './document.model';
 import { DocumentsStore } from './documents.store';
@@ -70,12 +70,14 @@ describe('DocumentsStore', () => {
     };
     createDocument.mockReturnValue(of(created));
     const store = TestBed.inject(DocumentsStore);
-    const result = await store.addDocument({
-      title: 'New Contract',
-      type: 'Contract',
-      date: '2026-11-22',
-      status: 'Pending',
-    });
+    const result = await firstValueFrom(
+      store.addDocument({
+        title: 'New Contract',
+        type: 'Contract',
+        date: '2026-11-22',
+        status: 'Pending',
+      }),
+    );
     expect(result).toBe(true);
     expect(store.documents()).toEqual([created]);
     expect(store.loading()).toBe(false);
@@ -84,15 +86,36 @@ describe('DocumentsStore', () => {
   it('add failure: returns false, error set, documents unchanged', async () => {
     createDocument.mockReturnValue(throwError(() => new Error('boom')));
     const store = TestBed.inject(DocumentsStore);
-    const result = await store.addDocument({
-      title: 'Bad',
-      type: 'Medical',
-      date: '2026-11-22',
-      status: 'Pending',
-    });
+    const result = await firstValueFrom(
+      store.addDocument({
+        title: 'Bad',
+        type: 'Medical',
+        date: '2026-11-22',
+        status: 'Pending',
+      }),
+    );
     expect(result).toBe(false);
     expect(store.error()).toBe('Failed to add document.');
     expect(store.documents()).toEqual([]);
+  });
+
+  it('cancels a superseded load so only the newest response is applied', () => {
+    const first = new Subject<LegalDocument[]>();
+    const second = new Subject<LegalDocument[]>();
+    getDocuments
+      .mockReturnValueOnce(first.asObservable())
+      .mockReturnValueOnce(second.asObservable());
+    const store = TestBed.inject(DocumentsStore);
+
+    store.loadDocuments();
+    store.loadDocuments(); // switchMap cancels the first request
+
+    first.next(docs.slice(0, 1)); // late response from the cancelled request
+    expect(store.documents()).toEqual([]);
+
+    second.next(docs);
+    expect(store.documents()).toEqual(docs);
+    expect(store.loading()).toBe(false);
   });
 
   it('sets loading while the request is in flight and clears it afterwards', async () => {
@@ -135,12 +158,14 @@ describe('DocumentsStore', () => {
     createDocument.mockReturnValue(
       of({ id: 'd-003', title: 'Third', type: 'Email', date: '2026-11-15', status: 'Pending' }),
     );
-    await store.addDocument({
-      title: 'Third',
-      type: 'Email',
-      date: '2026-11-15',
-      status: 'Pending',
-    });
+    await firstValueFrom(
+      store.addDocument({
+        title: 'Third',
+        type: 'Email',
+        date: '2026-11-15',
+        status: 'Pending',
+      }),
+    );
     expect(store.documentCount()).toBe(3);
   });
 });

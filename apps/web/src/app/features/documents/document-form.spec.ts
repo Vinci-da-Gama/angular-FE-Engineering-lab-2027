@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { of } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DocumentForm } from './document-form';
 import { DocumentsStore } from './documents.store';
@@ -11,7 +12,7 @@ describe('DocumentForm', () => {
   let error: ReturnType<typeof signal<string | null>>;
 
   beforeEach(async () => {
-    addDocument = vi.fn().mockResolvedValue(true);
+    addDocument = vi.fn(() => of(true));
     loading = signal(false);
     error = signal<string | null>(null);
 
@@ -104,7 +105,7 @@ describe('DocumentForm', () => {
   });
 
   it('keeps values and does not emit closed on failure', async () => {
-    addDocument.mockResolvedValue(false);
+    addDocument.mockReturnValue(of(false));
     error.set('Failed to add document.');
     const closed = vi.fn();
     component.closed.subscribe(closed);

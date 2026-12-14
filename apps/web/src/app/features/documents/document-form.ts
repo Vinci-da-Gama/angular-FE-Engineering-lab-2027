@@ -14,6 +14,7 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
+import { lastValueFrom } from 'rxjs';
 import {
   DOCUMENT_STATUSES,
   DOCUMENT_TYPES,
@@ -89,7 +90,9 @@ export class DocumentForm {
       date: raw.date,
       status: raw.status,
     };
-    const ok = await this.store.addDocument(doc);
+    // The store returns an observable (it no longer converts to a promise itself), so the
+    // component awaits it here, at the single place where a boolean is actually needed.
+    const ok = await lastValueFrom(this.store.addDocument(doc));
     if (ok) {
       this.reset();
       this.closed.emit();
