@@ -149,6 +149,15 @@ describe('DocumentsPage', () => {
     expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
   });
 
+  it('does not claim "Showing 0 of 0 documents" underneath a load error', () => {
+    const { fixture } = setup({ documents: [], error: 'Failed to load documents.' });
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="alert"]')).toBeTruthy();
+    expect(root.textContent).not.toContain('Showing 0 of 0 documents');
+  });
+
   it('shows the no-documents empty state', () => {
     const { fixture } = setup({ documents: [] });
     fixture.detectChanges();
