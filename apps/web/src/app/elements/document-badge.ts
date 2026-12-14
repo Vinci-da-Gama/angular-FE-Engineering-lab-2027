@@ -8,7 +8,6 @@ import { DOCUMENT_STATUSES } from '../features/documents/document.model';
  */
 @Component({
   selector: 'app-document-badge',
-  standalone: true,
   encapsulation: ViewEncapsulation.ShadowDom,
   template: `<span [class]="badgeClass()" part="badge">{{ label() }}</span>`,
   styles: [

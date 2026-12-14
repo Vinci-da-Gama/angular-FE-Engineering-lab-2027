@@ -18,25 +18,26 @@ import { DocumentsStore } from './documents.store';
 
 function trimmedMinLength(min: number): ValidatorFn {
   return (control: AbstractControl): ValidationErrors | null => {
-    const value = control.value;
-    if (value === null || value === undefined || value === '') {
+    // AbstractControl.value is typed `any`; treat it as unknown instead of trusting it.
+    const value: unknown = control.value;
+    if (typeof value !== 'string') {
+      // `required` owns the empty case; anything that is not text has no length to check.
       return null;
     }
-    const actualLength = String(value).trim().length;
+    const actualLength = value.trim().length;
     return actualLength < min ? { minlength: { requiredLength: min, actualLength } } : null;
   };
 }
 
 @Component({
   selector: 'app-document-form',
-  standalone: true,
   imports: [ReactiveFormsModule],
   templateUrl: './document-form.html',
   styleUrl: './document-form.scss',
 })
 export class DocumentForm {
   private readonly fb = inject(FormBuilder);
-  private readonly host = inject(ElementRef<HTMLElement>);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly store = inject(DocumentsStore);
 
   readonly closed = output<void>();

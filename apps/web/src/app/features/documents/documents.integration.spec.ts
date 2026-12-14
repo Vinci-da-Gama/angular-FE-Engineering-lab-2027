@@ -42,17 +42,15 @@ describe('DocumentsPage integration', () => {
 
   function cards(fixture: ComponentFixture<unknown>): HTMLElement[] {
     return Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
         'ul[aria-label="Documents"] app-document-card',
-      ) as NodeListOf<HTMLElement>,
+      ),
     );
   }
 
   function button(fixture: ComponentFixture<unknown>, label: string): HTMLButtonElement {
     const found = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll(
-        'button',
-      ) as NodeListOf<HTMLButtonElement>,
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
     ).find((b) => b.textContent?.trim() === label);
     if (!found) {
       throw new Error(`button not found: ${label}`);
@@ -242,10 +240,11 @@ describe('DocumentsPage integration', () => {
     const first = form.onSubmit();
     const second = form.onSubmit();
 
-    const posts = http.match((request) => request.method === 'POST');
-    expect(posts.length).toBe(1);
+    const [post, ...rest] = http.match((request) => request.method === 'POST');
+    expect(post).toBeDefined();
+    expect(rest).toEqual([]);
 
-    posts[0].flush(makeDocument({ id: 'd-998', title: 'Once Only' }), {
+    post?.flush(makeDocument({ id: 'd-998', title: 'Once Only' }), {
       status: 201,
       statusText: 'Created',
     });

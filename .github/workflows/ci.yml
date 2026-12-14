@@ -49,6 +49,22 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+      # The production SSR bundle differs from the dev server the e2e job drives: it
+      # refuses requests whose Host is not allow-listed (angular.json →
+      # security.allowedHosts), answers /healthz, and sets its own route titles.
+      # An empty allow-list once made every production request a 400 — smoke it here.
+      - name: Smoke the production SSR server
+        run: |
+          node apps/web/dist/web/server/server.mjs &
+          for _ in $(seq 1 30); do
+            curl -sf -o /dev/null http://localhost:4000/healthz && break
+            sleep 1
+          done
+          curl -sf http://localhost:4000/healthz | grep -q '"status":"ok"'
+          curl -sf http://localhost:4000/documents | grep -q 'Document Review — FactTrail'
+          curl -s -o /dev/null -w '%{http_code}' http://localhost:4000/ | grep -q '302'
+          curl -sf http://localhost:4000/no-such-page | grep -q 'Page not found'
+
   e2e:
     name: e2e
     runs-on: ubuntu-24.04

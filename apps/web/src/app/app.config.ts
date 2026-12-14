@@ -8,7 +8,7 @@ import {
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
-import { provideClientHydration } from '@angular/platform-browser';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { registerDocumentBadge } from './elements/register-document-badge';
 import { routes } from './app.routes';
@@ -19,7 +19,7 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     // Provides HttpClient using the Fetch API (not XHR), so it also works during SSR.
     provideHttpClient(withFetch()),
-    provideClientHydration(),
+    provideClientHydration(withEventReplay()),
     // Register the custom element in the browser only; on the server this is a no-op.
     // Not awaited on purpose: startup must not block on a lazy chunk.
     provideAppInitializer(() => {

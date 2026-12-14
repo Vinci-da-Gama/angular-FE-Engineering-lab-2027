@@ -6,7 +6,6 @@ import { DocumentsStore } from './documents.store';
 
 @Component({
   selector: 'app-documents-page',
-  standalone: true,
   imports: [DocumentCard, DocumentForm],
   templateUrl: './documents-page.html',
   styleUrl: './documents-page.scss',
@@ -23,7 +22,8 @@ export class DocumentsPage {
 
   private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('addButton');
 
-  readonly totalCount = computed(() => this.store.documents().length);
+  /** Single source of truth for the count: the store's computed, not a second copy here. */
+  readonly totalCount = this.store.documentCount;
 
   readonly filteredDocuments = computed(() => {
     const q = this.query().trim().toLowerCase();
