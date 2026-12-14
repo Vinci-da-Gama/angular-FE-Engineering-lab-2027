@@ -3,6 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // One worker on CI: the three browser engines share a single in-memory mock API,
+  // so serialising them stops concurrent document creation from interfering.
+  workers: process.env['CI'] ? 1 : undefined,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
