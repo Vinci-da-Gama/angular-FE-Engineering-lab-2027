@@ -51,6 +51,8 @@ angular-FE-Engineering-lab-2027@1.0.0        .            (root: husky, lint-sta
 | Command                     | Result                                                                                                                                                                |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm lint`                 | ✅ `All files pass linting.`                                                                                                                                          |
+| `pnpm typecheck`            | ✅ exit 0 (`tsc -p tsconfig.app.json --noEmit`, TypeScript 6.0.3)                                                                                                     |
+| `pnpm typecheck:specs`      | ✅ exit 0 (`tsc -p tsconfig.spec.json --noEmit`, TypeScript 6.0.3)                                                                                                    |
 | `pnpm format:check`         | ✅ `All matched files use Prettier code style!`                                                                                                                       |
 | `pnpm test`                 | ✅ 8 files, **75 tests passed**                                                                                                                                       |
 | `pnpm test:coverage`        | ✅ 75 tests, statements **96.04%**, branches **91.97%**, functions **95.08%**, lines **95.42%** — thresholds 90/85/90/90 met                                          |

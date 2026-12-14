@@ -290,6 +290,13 @@ preset cannot see them. Spec files switch off the `no-unsafe-*` family only beca
 `ComponentFixture.nativeElement` is `any` by Angular's own typing; every rule stays on for app
 code.
 
+**One compiler everywhere** — the pinned TypeScript is a root devDependency as well as an
+`apps/web` one, so `pnpm exec tsc` resolves 6.0.3 from either directory; before that, the root
+command fell through to whatever global `tsc` was on PATH (7.0.2 on the machine this was written
+on — it did type-check the project, but it was a different compiler from the one CI uses).
+`pnpm typecheck` / `pnpm typecheck:specs` wrap the two `tsconfig`s with `--noEmit` so there is one
+obvious command (~1 s each).
+
 **Runtime boundary** — `parseDocument` / `parseDocumentList` in `document.model.ts` validate what
 `http.get<LegalDocument[]>()` only promised at compile time; a bad shape throws
 `ApiContractError`. The store turns a `400` into the server's own `errors[]` text, and a `status: 0`

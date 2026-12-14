@@ -98,7 +98,9 @@ half — no shared flag, no UI workaround.
 
 - **Strict where it counts** — `strict`, `strictTemplates`, `noUncheckedIndexedAccess`,
   `exactOptionalPropertyTypes`; type-aware ESLint (`recommendedTypeChecked`) so
-  `no-floating-promises` and the `no-unsafe-*` family actually run.
+  `no-floating-promises` and the `no-unsafe-*` family actually run. One pinned compiler
+  (TypeScript 6.0.3) at the repo root and in `apps/web`, so `pnpm typecheck` is the same
+  compiler CI uses.
 - **A typed API boundary that checks its data** — responses pass through `parseDocument()`;
   a payload that breaks the contract throws `ApiContractError` instead of reaching the template.
   A server `400` has its `errors[]` surfaced in the banner, not collapsed into "failed".
@@ -130,6 +132,7 @@ half — no shared flag, no UI workaround.
 
 ```
 pnpm lint          ESLint 10, flat config, type-aware
+pnpm typecheck     tsc --noEmit on app and specs, with the pinned TypeScript 6.0.3
 pnpm format:check  Prettier 3
 pnpm test:coverage Vitest 5 — 75 tests in 8 files, v8 coverage with thresholds
 pnpm e2e           Playwright 1.66 — 33 scenarios across 3 engines, 89 runs (axe on Chromium only)
