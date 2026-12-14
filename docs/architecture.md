@@ -36,8 +36,10 @@ methods; they never write state. This is enforced, not just documented:
 - Adds a concept compared to a plain service.
 - `loadDocuments` / `addDocument` use `async/await` + `firstValueFrom` instead of `rxMethod`:
   simpler, easier to test, and lets `addDocument()` return `boolean` so the form knows whether to
-  close. The cost is **no automatic cancellation** — two overlapping loads would both complete and
-  the later result wins.
+  close. The cost is **no automatic cancellation** — two overlapping loads still both complete.
+  What is guarded is the write: `loadDocuments` takes a monotonic sequence number and only the
+  newest one may `patchState`, so a slow, superseded response is discarded instead of overwriting
+  fresher data (unit-tested: "ignores a stale load response").
 - ℹ️ **A reactive-method alternative was evaluated and deliberately not adopted.** It replaces
   both calls with `rxMethod` + `switchMap` from `@ngrx/signals/rxjs-interop` (no extra dependency)
   and cancels a superseded load, so a late response is discarded instead of overwriting newer data.
@@ -254,8 +256,11 @@ extends `tseslint.configs.recommendedTypeChecked` with `parserOptions.projectSer
 
 **Why** — the README claimed "strict" while the config had no `strict` and no `strictTemplates`,
 so template type errors were invisible to `pnpm build` (a probe confirmed `ngc` reports
-`TS2339` for a bad template binding only with `strictTemplates` on). Enabling the whole set cost
-zero source changes once the two spec lines that indexed an array directly were guarded.
+`TS2339` for a bad template binding only with `strictTemplates` on). The four compiler flags cost
+two spec-level guards (`result[0]` and a `posts[0]` under `noUncheckedIndexedAccess`). The
+type-aware ESLint rules did find real app code: `AbstractControl.value` is `any`, so the trimmed
+length validator now narrows `unknown` to `string` instead of `String(value)`, and
+`inject(ElementRef<HTMLElement>)` became `inject<ElementRef<HTMLElement>>(ElementRef)`.
 
 **Type-aware lint is the other half** — `recommendedTypeChecked` is what brings
 `no-floating-promises`, `no-misused-promises` and the `no-unsafe-*` family in; the non-type-aware
