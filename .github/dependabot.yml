@@ -1,0 +1,53 @@
+version: 2
+
+updates:
+  # One entry covers the whole pnpm workspace: dependabot resolves
+  # apps/web/package.json and packages/shared-ui/package.json from the root
+  # lockfile, so no per-package entries are needed.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      # Angular ships its packages in lockstep: one PR instead of a dozen
+      # half-upgraded ones that would each fail the build.
+      angular:
+        patterns:
+          - '@angular/*'
+          - '@angular-eslint/*'
+          - '@ngrx/*'
+          - angular-eslint
+      # Same reasoning for the test and lint toolchain.
+      tooling:
+        patterns:
+          - '@playwright/*'
+          - '@axe-core/*'
+          - '@eslint/js'
+          - '@types/*'
+          - eslint
+          - typescript-eslint
+          - prettier
+          - vitest
+          - jsdom
+          - husky
+          - lint-staged
+      # Everything else (express, rxjs, tslib, ...) arrives one PR per package.
+      other:
+        patterns:
+          - '*'
+
+  # The workflow pins exact action tags; those pins should not rot either.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore
+      include: scope

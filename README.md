@@ -109,8 +109,11 @@ angular-FE-Engineering-lab-2027/
 ├── docs/                        📚 architecture, acceptance, performance, QA, a11y, review
 ├── scripts/                     🛠️ performance + screenshot measurement (no deps)
 ├── .github/workflows/ci.yml     🔄 quality + e2e jobs
+├── .github/dependabot.yml       🤖 weekly grouped updates (pnpm + actions)
 ├── playwright.config.ts         🎭 3 browser projects
-└── pnpm-workspace.yaml          🧩 apps/* + packages/*
+├── pnpm-workspace.yaml          🧩 apps/* + packages/*
+├── .nvmrc                       🟢 Node 26, matching CI
+└── LICENSE                      ⚖️ MIT
 ```
 
 ### Layers at a glance
@@ -383,8 +386,8 @@ Listed honestly, because a green CI does not mean "ready for production".
 
 ```mermaid
 flowchart LR
-    PR["🔀 Pull request"] --> Q["quality<br/>≈32 s"]
-    PR --> E["e2e<br/>≈2 min"]
+    PR["🔀 Pull request"] --> Q["quality<br/>≈25 s"]
+    PR --> E["e2e<br/>≈1 min 40 s"]
     Q --> G{"branch protection"}
     E --> G
     G -->|all green| M["✅ merge allowed"]
@@ -393,16 +396,16 @@ flowchart LR
 
 | Job       | Steps                                                                                                           | Typical duration |
 | --------- | --------------------------------------------------------------------------------------------------------------- | ---------------: |
-| `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build                 |         **32 s** |
-| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |        **2 min** |
+| `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build                 |        **≈25 s** |
+| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |  **≈1 min 40 s** |
 
 Least privilege by design: `permissions: contents: read`, `persist-credentials: false`, `HUSKY: 0`,
 no secrets, no deployment, no `pull_request_target`. Concurrency cancels superseded runs on pull
 requests only, so `master` keeps a complete history.
 
-**Branch protection on `master`** requires a pull request and both checks before merging
-(`enforce_admins` is off, so the owner can still push directly). The gate was verified by pushing a
-deliberately failing test: `quality` went red and the PR became unmergeable.
+**Branch protection on `master`** requires a pull request and both checks before merging, and
+`enforce_admins` is on — the owner cannot push past the gate either. The gate was verified by
+pushing a deliberately failing test: `quality` went red and the PR became unmergeable.
 
 ---
 

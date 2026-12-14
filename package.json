@@ -1,8 +1,8 @@
 {
   "name": "angular-FE-Engineering-lab-2027",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "license": "MIT",
   "scripts": {
     "test": "pnpm --dir apps/web test",
     "dev": "pnpm --dir apps/web start",
@@ -15,10 +15,11 @@
     "husky:version": "pnpm ls husky",
     "mock:api": "node mock-api/server.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || ^26.0.0",
+    "pnpm": ">=10.33.0"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.0",
