@@ -109,4 +109,42 @@ describe('DocumentApiService', () => {
     expect(received).toBeInstanceOf(HttpErrorResponse);
     expect(received?.status).toBe(400);
   });
+
+  it('createDocument errors with HttpErrorResponse when the server returns 500', () => {
+    const payload: NewLegalDocument = {
+      title: 'Server Fails',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    };
+    let received: HttpErrorResponse | undefined;
+
+    service.createDocument(payload).subscribe({
+      error: (err: HttpErrorResponse) => {
+        received = err;
+      },
+    });
+
+    const req = httpMock.expectOne('/api/documents');
+    req.flush('server error', { status: 500, statusText: 'Internal Server Error' });
+
+    expect(received).toBeInstanceOf(HttpErrorResponse);
+    expect(received?.status).toBe(500);
+  });
+
+  it('surfaces a network error to the caller', () => {
+    let received: HttpErrorResponse | undefined;
+
+    service.getDocuments().subscribe({
+      error: (err: HttpErrorResponse) => {
+        received = err;
+      },
+    });
+
+    const req = httpMock.expectOne('/api/documents');
+    req.error(new ProgressEvent('error'));
+
+    expect(received).toBeInstanceOf(HttpErrorResponse);
+    expect(received?.status).toBe(0);
+  });
 });

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gotoDocuments } from './helpers';
 
 const viewports = [
   { name: 'desktop-1440', width: 1440, height: 900, columns: 3 },
@@ -10,7 +11,7 @@ const viewports = [
 for (const vp of viewports) {
   test(`layout at ${vp.name}`, async ({ page }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto('/documents');
+    await gotoDocuments(page);
 
     const list = page.getByRole('list', { name: 'Documents' });
     await expect(list.getByRole('listitem').first()).toBeVisible();
@@ -29,7 +30,7 @@ for (const vp of viewports) {
 
 test('form is usable on mobile without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/documents');
+  await gotoDocuments(page);
   await page.getByRole('button', { name: 'Add document' }).click();
 
   const title = `Mobile Contract ${Date.now()}`;
