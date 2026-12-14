@@ -16,6 +16,10 @@ playwright-report/
 # Visual QA screenshots
 visual-qa/
 
+# Husky: running `husky <flag>` (e.g. `husky --version`) installs into a directory
+# named after the flag instead of printing help -- never commit those.
+--version/
+
 # Logs
 *.log
 
