@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { DocumentApiService } from '../../core/api/document-api.service';
 import { LegalDocument } from './document.model';
 import { DocumentsStore } from './documents.store';
@@ -93,5 +93,54 @@ describe('DocumentsStore', () => {
     expect(result).toBe(false);
     expect(store.error()).toBe('Failed to add document.');
     expect(store.documents()).toEqual([]);
+  });
+
+  it('sets loading while the request is in flight and clears it afterwards', async () => {
+    const subject = new Subject<LegalDocument[]>();
+    getDocuments.mockReturnValue(subject.asObservable());
+    const store = TestBed.inject(DocumentsStore);
+
+    const pending = store.loadDocuments();
+    expect(store.loading()).toBe(true);
+
+    subject.next(docs);
+    subject.complete();
+    await pending;
+
+    expect(store.loading()).toBe(false);
+    expect(store.documents()).toEqual(docs);
+  });
+
+  it('clears the error on a later successful load', async () => {
+    getDocuments.mockReturnValue(throwError(() => new Error('boom')));
+    const store = TestBed.inject(DocumentsStore);
+    await store.loadDocuments();
+    expect(store.error()).toBe('Failed to load documents.');
+
+    getDocuments.mockReturnValue(of(docs));
+    await store.loadDocuments();
+
+    expect(store.error()).toBeNull();
+    expect(store.documents()).toEqual(docs);
+  });
+
+  it('recomputes documentCount when documents change', async () => {
+    const store = TestBed.inject(DocumentsStore);
+    expect(store.documentCount()).toBe(0);
+
+    getDocuments.mockReturnValue(of(docs));
+    await store.loadDocuments();
+    expect(store.documentCount()).toBe(2);
+
+    createDocument.mockReturnValue(
+      of({ id: 'd-003', title: 'Third', type: 'Email', date: '2026-11-15', status: 'Pending' }),
+    );
+    await store.addDocument({
+      title: 'Third',
+      type: 'Email',
+      date: '2026-11-15',
+      status: 'Pending',
+    });
+    expect(store.documentCount()).toBe(3);
   });
 });

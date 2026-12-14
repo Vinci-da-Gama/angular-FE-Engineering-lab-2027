@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { awaitAppReady } from './helpers';
 
 test.describe('server rendered list', () => {
   test.use({ javaScriptEnabled: false });
@@ -20,6 +21,7 @@ test('hydrates without errors and keeps client interactions working', async ({ p
   page.on('pageerror', (error) => problems.push(error.message));
 
   await page.goto('/documents');
+  await awaitAppReady(page);
   const items = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
   await expect(items.first()).toBeVisible();
 

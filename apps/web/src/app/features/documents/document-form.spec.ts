@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DocumentForm } from './document-form';
 import { DocumentsStore } from './documents.store';
 
 describe('DocumentForm', () => {
   let component: DocumentForm;
+  let fixture: ComponentFixture<DocumentForm>;
   let addDocument: ReturnType<typeof vi.fn>;
   let loading: ReturnType<typeof signal<boolean>>;
   let error: ReturnType<typeof signal<string | null>>;
@@ -19,7 +20,8 @@ describe('DocumentForm', () => {
       providers: [{ provide: DocumentsStore, useValue: { addDocument, loading, error } }],
     }).compileComponents();
 
-    component = TestBed.createComponent(DocumentForm).componentInstance;
+    fixture = TestBed.createComponent(DocumentForm);
+    component = fixture.componentInstance;
   });
 
   it('empty form is invalid', () => {
@@ -141,5 +143,48 @@ describe('DocumentForm', () => {
     });
     await component.onSubmit();
     expect(addDocument).not.toHaveBeenCalled();
+  });
+
+  it('associates every control with its visible label', () => {
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const expectations: [string, string][] = [
+      ['document-title', 'Document title'],
+      ['document-type', 'Document type'],
+      ['document-date', 'Document date'],
+      ['document-status', 'Status'],
+    ];
+    for (const [id, labelText] of expectations) {
+      const label = root.querySelector(`label[for="${id}"]`);
+      expect(label?.textContent?.trim()).toBe(labelText);
+      expect(root.querySelector(`#${id}`)).toBeTruthy();
+    }
+  });
+
+  it('marks invalid controls with aria-invalid and links the error text', async () => {
+    fixture.detectChanges();
+    await component.onSubmit();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    const title = root.querySelector('#document-title') as HTMLInputElement;
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    const describedBy = title.getAttribute('aria-describedby');
+    expect(describedBy).toBe('document-title-error');
+    expect(root.querySelector(`#${describedBy}`)?.textContent?.trim()).toBe('Title is required.');
+
+    const type = root.querySelector('#document-type') as HTMLSelectElement;
+    expect(type.getAttribute('aria-invalid')).toBe('true');
+    expect(root.querySelector('#document-type-error')?.textContent?.trim()).toBe(
+      'Select a document type.',
+    );
+  });
+
+  it('announces the store error in a role="alert" region', () => {
+    error.set('Failed to add document.');
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain('Failed to add document.');
   });
 });

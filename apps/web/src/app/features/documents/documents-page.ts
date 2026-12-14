@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { DocumentCard } from './document-card';
 import { DocumentForm } from './document-form';
 import { DOCUMENT_TYPES, DocumentType } from './document.model';
@@ -21,6 +29,8 @@ export class DocumentsPage {
 
   readonly documentTypes = DOCUMENT_TYPES;
   readonly skeletonCards = [0, 1, 2];
+
+  private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('addButton');
 
   readonly totalCount = computed(() => this.store.documents().length);
 
@@ -56,6 +66,12 @@ export class DocumentsPage {
 
   toggleForm(): void {
     this.isFormOpen.update((open) => !open);
+  }
+
+  /** Closing the form must return focus to its trigger, or keyboard users lose their place. */
+  closeForm(): void {
+    this.isFormOpen.set(false);
+    this.addButton()?.nativeElement.focus();
   }
 
   retry(): void {

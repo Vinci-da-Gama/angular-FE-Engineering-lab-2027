@@ -23,13 +23,15 @@
       </select>
     </div>
 
-    <button type="button" class="btn btn--primary" (click)="toggleForm()">Add document</button>
+    <button #addButton type="button" class="btn btn--primary" (click)="toggleForm()">
+      Add document
+    </button>
   </div>
 
   @if (isFormOpen()) {
     <section class="panel" aria-labelledby="new-document-heading">
       <h2 id="new-document-heading">New document</h2>
-      <app-document-form (closed)="isFormOpen.set(false)" />
+      <app-document-form (closed)="closeForm()" />
     </section>
   }
 
