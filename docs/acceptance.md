@@ -1,7 +1,15 @@
 # Final acceptance
 
 Date of the acceptance run: **2026-12-14**
-Commit under test: `e995074` (merge of PR #1 `ci-github-actions`) on `master`
+Commit under test: `b47ab4d` (merge of PR #7 `docs-hide-experiment`) on `master`
+
+Every commit between `e995074` (the run that produced the numbers below) and `b47ab4d` touches only
+`README.md`, `docs/acceptance.md` and `docs/architecture.md` — no application code, no manifest, no
+lockfile — so the measurements still apply. The gates were re-run on `b47ab4d` by CI (run
+`49213708054`, green).
+
+This document can advance by documentation-only commits; the gate results below stay
+tied to `b47ab4d`.
 Machine: macOS (arm64), Node `v26.13.1`, pnpm `10.33.0`, TypeScript `6.0.3`
 
 Status vocabulary — **Pass** = there is a command output, a test or a document as evidence.
@@ -16,12 +24,12 @@ No item is marked Pass without pointing at evidence.
 
 ### Group 1 — repository state
 
-| Command                                       | Result                                                                                                                                              |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `git switch master && git pull origin master` | ✅ already up to date                                                                                                                               |
-| `git status`                                  | ✅ clean working tree                                                                                                                               |
-| `git log --oneline -5`                        | ✅ `e995074` merge PR #1 → `cc59767` ci → `8863800` merge perf-visual-qa-review → `dc729db` perf/QA/review fixes → `955d6f1` merge testing-e2e-a11y |
-| `git diff --check`                            | ✅ no output (no whitespace errors)                                                                                                                 |
+| Command                                       | Result                                                                                                     |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `git switch master && git pull origin master` | ✅ already up to date                                                                                      |
+| `git status`                                  | ✅ clean working tree                                                                                      |
+| `git log --oneline -5`                        | ✅ `b47ab4d` merge PR #7 → `854980d` docs → `013fb2e` merge PR #6 → `a37eba1` docs → `da63c3e` merge PR #5 |
+| `git diff --check`                            | ✅ no output (no whitespace errors)                                                                        |
 
 ### Group 2 — dependencies
 
@@ -50,10 +58,10 @@ web@0.0.0                                    apps/web     (Angular 22 app, 13 ru
 
 ### Group 4 — CI and merge history
 
-| Command                                 | Result                                                           |
-| --------------------------------------- | ---------------------------------------------------------------- |
-| `gh run list --branch master --limit 3` | ✅ `completed success … CI … master push 49207233550` (1 m 57 s) |
-| `gh pr list --state merged`             | ✅ PR **#1** `ci: add GitHub Actions quality gates` — MERGED     |
+| Command                                 | Result                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `gh run list --branch master --limit 3` | ✅ latest `completed success … CI … master push 49213708054` (1 m 42 s)                                     |
+| `gh pr list --state merged`             | ✅ 5 merged: **#1** CI gates, **#4** final acceptance, **#5** README trim, **#6**/​**#7** docs — all MERGED |
 
 ### Group 5 — branch protection
 
@@ -131,7 +139,7 @@ $ pnpm exec playwright test → 61 passed, 1 skipped (27.0s)
 | 11  | Performance                 | ✅ **Pass** (analysis) / **N/A** (optimisation) | [`performance-report.md`](performance-report.md): bundle 305.38 kB / 87.78 kB, LCP 96 ms, CLS 0, longest long task 59 ms, heap 3.8 MB, form churn 20/40/80 → +1187/+1339/+1532 kB (sub-linear, flat DOM and listeners). **No code was optimised** — the one signal above noise pointed at the dev server (2.3 MB vs 87.8 kB transfer), not at application code, so "no optimisation required, with measurement evidence".             |
 | 12  | AI code review              | ✅ **Pass**                                     | [`code-review.md`](code-review.md): severity-rated findings, 1 fix, 2 rejected suggestions (R1 custom element in cards, R2 revert to Client rendering). The fix is commit `dc729db`; the guarding test is `documents-page.spec.ts:152` `does not claim "Showing 0 of 0 documents" underneath a load error`, which failed before the change.                                                                                           |
 | 13  | AI visual QA                | ✅ **Pass**                                     | [`visual-qa.md`](visual-qa.md): 12 screenshots + 2 probes reviewed, 9 contrast pairs measured, 1 objective defect accepted and fixed, 4 subjective suggestions recorded but not implemented, 6 possible false positives dismissed with evidence.                                                                                                                                                                                      |
-| 14  | GitHub Actions              | ✅ **Pass**                                     | `.github/workflows/ci.yml`; master run `49207233550` = success (quality 32 s, e2e 2 min 19 s); artifact `playwright-report` (225 KB); branch protection requires `quality` + `e2e`; the negative check proved the gate works (deliberate failing test → `quality` failed, PR `UNSTABLE`)                                                                                                                                              |
+| 14  | GitHub Actions              | ✅ **Pass**                                     | `.github/workflows/ci.yml`; master run `49213708054` = success (quality 24 s, e2e 1 min 38 s); artifact `playwright-report` (225 KB); branch protection requires `quality` + `e2e`; the negative check proved the gate works (deliberate failing test → `quality` failed, PR `UNSTABLE`)                                                                                                                                              |
 
 ---
 
