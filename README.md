@@ -227,6 +227,11 @@ statically imported.
 | `pnpm e2e` 🎭                          | Playwright — starts the mock API and dev server automatically  |
 | `pnpm lint` 🔍                         | ESLint (flat config, `@angular-eslint`)                        |
 | `pnpm format` / `pnpm format:check` ✨ | Prettier write / verify                                        |
+| `pnpm husky:version` 🪝                | Print the installed husky version                              |
+
+> 🪝 Don't run `pnpm exec husky --version`. Husky's CLI treats its argument as an install
+> directory, so it silently creates a stray `--version/` folder instead of printing anything.
+> It is git-ignored now, but `pnpm husky:version` is the safe way to check the version.
 
 ### Mock API
 
