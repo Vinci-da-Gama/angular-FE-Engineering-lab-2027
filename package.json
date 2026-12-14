@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "e2e": "playwright test",
     "prepare": "husky",
+    "husky:version": "pnpm ls husky",
     "mock:api": "node mock-api/server.mjs"
   },
   "keywords": [],
