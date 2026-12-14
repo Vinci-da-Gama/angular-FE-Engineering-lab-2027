@@ -203,14 +203,15 @@ failing test).
 
 ## 📚 Documentation
 
-| Document                                                                      | Contents                                                                            |
-| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| 🧭 [`docs/architecture.md`](docs/architecture.md)                             | Every architectural choice: where it is used, why, and what it costs                |
-| ✅ [`docs/acceptance.md`](docs/acceptance.md)                                 | Evidence matrix: every claim mapped to a command output, a test or a file           |
-| 📊 [`docs/performance-report.md`](docs/performance-report.md)                 | Bundle breakdown, paint metrics, hydration timing, memory churn                     |
-| 🎨 [`docs/visual-qa.md`](docs/visual-qa.md)                                   | 15 screenshots reviewed (12 scripted + 3 probes), measured contrast, 1 defect fixed |
-| 🔎 [`docs/code-review.md`](docs/code-review.md)                               | Severity-rated findings, one fix, two rejected suggestions                          |
-| ♿ [`docs/accessibility-manual-check.md`](docs/accessibility-manual-check.md) | The manual screen-reader checklist — still unperformed                              |
+| Document                                                                         | Contents                                                                                       |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 🧭 [`docs/architecture.md`](docs/architecture.md)                                | Every architectural choice: where it is used, why, and what it costs                           |
+| ✅ [`docs/acceptance.md`](docs/acceptance.md)                                    | Evidence matrix: every claim mapped to a command output, a test or a file                      |
+| 📊 [`docs/performance-report.md`](docs/performance-report.md)                    | Bundle breakdown, paint metrics, hydration timing, memory churn                                |
+| 🎨 [`docs/visual-qa.md`](docs/visual-qa.md)                                      | 15 screenshots reviewed (12 scripted + 3 probes), measured contrast, 1 defect fixed            |
+| 🔎 [`docs/code-review.md`](docs/code-review.md)                                  | Severity-rated findings, one fix, two rejected suggestions                                     |
+| ♿ [`docs/accessibility-manual-check.md`](docs/accessibility-manual-check.md)    | The manual screen-reader checklist — still unperformed                                         |
+| 📖 [Wiki](https://github.com/Vinci-da-Gama/angular-FE-Engineering-lab-2027/wiki) | Tour of what was built, the highlights, and what to improve next (source: `docs/wiki/Home.md`) |
 
 ---
 
