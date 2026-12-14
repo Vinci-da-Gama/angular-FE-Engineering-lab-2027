@@ -13,7 +13,7 @@
       <dt>Date</dt>
       <dd>
         <time [attr.datetime]="document().date">{{
-          document().date | date: 'mediumDate' : 'UTC'
+          dateValue() | date: 'mediumDate' : 'UTC'
         }}</time>
       </dd>
     </div>
