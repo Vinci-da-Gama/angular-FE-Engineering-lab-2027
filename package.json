@@ -9,6 +9,8 @@
     "dev": "pnpm --dir apps/web start",
     "build": "pnpm --dir apps/web build",
     "lint": "pnpm --dir apps/web exec ng lint",
+    "typecheck": "pnpm --dir apps/web exec tsc -p tsconfig.app.json --noEmit",
+    "typecheck:specs": "pnpm --dir apps/web exec tsc -p tsconfig.spec.json --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "e2e": "playwright test",
@@ -28,7 +30,8 @@
     "@playwright/test": "^1.66.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "prettier": "^3.10.2"
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
   },
   "lint-staged": {
     "*.{ts,html,css,json,md}": [

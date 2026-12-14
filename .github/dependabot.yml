@@ -32,6 +32,7 @@ updates:
           - '@types/*'
           - '@vitest/*'
           - eslint
+          - typescript
           - typescript-eslint
           - prettier
           - vitest
