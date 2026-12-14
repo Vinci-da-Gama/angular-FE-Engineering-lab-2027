@@ -174,7 +174,8 @@ attributes, with **no Angular knowledge required by the consumer**.
 **Where** — the badge element, `encapsulation: ViewEncapsulation.ShadowDom`.
 
 **Why** — global styles cannot leak in and the badge's styles cannot leak out. Theming is exposed
-deliberately through CSS custom properties (`var(--fb-badge-reviewed-bg, #dcfce7)`) and
+deliberately through CSS custom properties (`var(--ft-badge-reviewed-bg, #dcfce7)` — the same
+`--ft-badge-*` tokens `styles.scss` declares, so a page-level theme reaches inside the shadow root) and
 `part="badge"` for `::part()`.
 
 **Trade-off** — global styles and accessibility tooling need extra care with shadow boundaries, and
@@ -318,6 +319,28 @@ limitation.
 
 **Trade-off** — no response compression (would mean a new dependency) and no rate limiting; both
 belong to the deployment layer.
+
+---
+
+## Repeated literals live in one place
+
+A value that has to be the same in two files gets one home; where that is impossible (the mock
+API is plain Node, the app is TypeScript) a test holds the two copies together.
+
+| Value                      | Single home                                                        | What holds it together                                                                     |
+| -------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Badge tag name             | `elements/document-badge-tag.ts` (no Angular imports, so Node can) | `register-document-badge.ts`, `e2e/helpers.ts`, `e2e/web-component`                        |
+| Badge colours              | `styles.scss` `--ft-badge-*` tokens                                | the element reads the _same_ token names, hex only as a fallback                           |
+| Title length limits        | `TITLE_MIN_LENGTH` / `TITLE_MAX_LENGTH` in `document.model.ts`     | the validator and the message it explains both read the constant                           |
+| Mock API port              | `mock-api/server.mjs`, `PORT` env, default 3700                    | `proxy.conf.json`, `playwright.config.ts` use the same default                             |
+| Dev/API origins for e2e    | `E2E_DEV_ORIGIN` / `E2E_API_ORIGIN` env, defaults in the config    | nothing to edit when a port is busy                                                        |
+| Document type/status lists | `document.model.ts`                                                | `e2e/api-contract.spec.ts`: the mock must accept every known value and reject unknown ones |
+| The date the form fills in | `VALID_FORM_DATE` in `e2e/helpers.ts`                              | one constant instead of a literal per spec                                                 |
+
+**Why not share the code outright** — importing the client's TypeScript from `mock-api/server.mjs`
+would mean running the app's build to start a 120-line dev server, and importing the mock's
+JavaScript into the Angular bundle would pull Node code into the browser. The contract test is the
+cheaper guard.
 
 ---
 

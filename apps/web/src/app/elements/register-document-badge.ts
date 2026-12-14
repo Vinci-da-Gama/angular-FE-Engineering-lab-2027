@@ -1,7 +1,10 @@
 import type { Injector } from '@angular/core';
 import { DocumentBadge } from './document-badge';
+import { DOCUMENT_BADGE_TAG } from './document-badge-tag';
 
-export const DOCUMENT_BADGE_TAG = 'facttrail-document-badge';
+// Re-exported so existing imports keep working; the string itself lives in a module
+// with no Angular imports, which is what lets the e2e suite import it too.
+export { DOCUMENT_BADGE_TAG };
 
 /**
  * Registers the badge custom element. Returns true only when it actually defined

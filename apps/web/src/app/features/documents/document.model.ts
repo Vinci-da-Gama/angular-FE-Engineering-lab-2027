@@ -4,6 +4,13 @@ export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export const DOCUMENT_STATUSES = ['Reviewed', 'Pending'] as const;
 export type DocumentStatus = (typeof DOCUMENT_STATUSES)[number];
 
+/**
+ * Title rules. One constant per rule, used by the validator *and* by the message that
+ * explains it — the number and the sentence cannot drift apart.
+ */
+export const TITLE_MIN_LENGTH = 3;
+export const TITLE_MAX_LENGTH = 120;
+
 export interface LegalDocument {
   id: string;
   title: string;

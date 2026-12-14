@@ -13,6 +13,8 @@ import {
   DocumentStatus,
   DocumentType,
   NewLegalDocument,
+  TITLE_MAX_LENGTH,
+  TITLE_MIN_LENGTH,
 } from './document.model';
 import { DocumentsStore } from './documents.store';
 
@@ -45,12 +47,14 @@ export class DocumentForm {
 
   readonly documentTypes = DOCUMENT_TYPES;
   readonly documentStatuses = DOCUMENT_STATUSES;
+  readonly titleMinLength = TITLE_MIN_LENGTH;
+  readonly titleMaxLength = TITLE_MAX_LENGTH;
 
   readonly form = this.fb.group({
     title: this.fb.nonNullable.control('', [
       Validators.required,
-      Validators.maxLength(120),
-      trimmedMinLength(3),
+      Validators.maxLength(TITLE_MAX_LENGTH),
+      trimmedMinLength(TITLE_MIN_LENGTH),
     ]),
     type: this.fb.control<DocumentType | null>(null, Validators.required),
     date: this.fb.nonNullable.control('', Validators.required),

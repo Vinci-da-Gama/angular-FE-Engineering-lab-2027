@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// The e2e suite talks to the dev server and the mock API on the same ports the README
+// documents. They are overridable so a busy port is an env var, not a code edit.
+const DEV_ORIGIN = process.env['E2E_DEV_ORIGIN'] ?? 'http://localhost:3600';
+const API_ORIGIN = process.env['E2E_API_ORIGIN'] ?? 'http://localhost:3700';
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -10,7 +15,7 @@ export default defineConfig({
   retries: process.env['CI'] ? 2 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: 'http://localhost:3600',
+    baseURL: DEV_ORIGIN,
     trace: 'on-first-retry',
   },
   projects: [
@@ -23,13 +28,13 @@ export default defineConfig({
   webServer: [
     {
       command: 'pnpm mock:api',
-      url: 'http://localhost:3700/api/documents',
+      url: `${API_ORIGIN}/api/documents`,
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
     },
     {
       command: 'pnpm dev',
-      url: 'http://localhost:3600/documents',
+      url: `${DEV_ORIGIN}/documents`,
       reuseExistingServer: !process.env['CI'],
       timeout: 120_000,
     },
