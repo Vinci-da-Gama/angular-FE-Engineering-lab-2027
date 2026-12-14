@@ -1,1 +1,81 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global design tokens and base styles. */
+:root {
+  /* Colours (all text/background pairs below meet WCAG AA 4.5:1). */
+  --ft-color-primary: #1d4ed8;
+  --ft-color-primary-hover: #1e40af;
+  --ft-color-text: #111827;
+  --ft-color-text-muted: #4b5563;
+  --ft-color-bg: #f8fafc;
+  --ft-color-surface: #ffffff;
+  --ft-color-border: #d1d5db;
+  --ft-color-error: #b91c1c;
+  --ft-color-error-bg: #fef2f2;
+
+  /* Badges: dark text on light background. */
+  --ft-badge-reviewed-bg: #dcfce7;
+  --ft-badge-reviewed-text: #14532d;
+  --ft-badge-pending-bg: #fef3c7;
+  --ft-badge-pending-text: #78350f;
+  --ft-badge-unknown-bg: #e5e7eb;
+  --ft-badge-unknown-text: #374151;
+
+  /* Shape and spacing. */
+  --ft-radius: 8px;
+  --ft-space-1: 4px;
+  --ft-space-2: 8px;
+  --ft-space-3: 12px;
+  --ft-space-4: 16px;
+  --ft-space-5: 24px;
+  --ft-space-6: 32px;
+
+  /* Typography. */
+  --ft-font-xs: 0.75rem;
+  --ft-font-sm: 0.875rem;
+  --ft-font-base: 1rem;
+  --ft-font-lg: 1.125rem;
+  --ft-font-xl: 1.5rem;
+  --ft-font-2xl: 1.875rem;
+
+  --ft-shadow-card: 0 1px 2px rgb(15 23 42 / 6%), 0 1px 3px rgb(15 23 42 / 10%);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  font-size: var(--ft-font-base);
+  line-height: 1.5;
+  color: var(--ft-color-text);
+  background: var(--ft-color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+button,
+textarea {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ft-color-primary);
+  outline-offset: 2px;
+}

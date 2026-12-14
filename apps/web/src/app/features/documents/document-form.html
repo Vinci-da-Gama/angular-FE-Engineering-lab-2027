@@ -1,0 +1,84 @@
+<form class="form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+  <div class="field">
+    <label for="document-title">Document title</label>
+    <input
+      id="document-title"
+      type="text"
+      formControlName="title"
+      [attr.aria-invalid]="showError('title') || null"
+      [attr.aria-describedby]="showError('title') ? 'document-title-error' : null"
+    />
+    @if (showError('title')) {
+      <span id="document-title-error" class="error">
+        @if (form.controls.title.hasError('required')) {
+          Title is required.
+        } @else if (form.controls.title.hasError('minlength')) {
+          Title must be at least 3 characters.
+        } @else if (form.controls.title.hasError('maxlength')) {
+          Title must be at most 120 characters.
+        }
+      </span>
+    }
+  </div>
+
+  <div class="field">
+    <label for="document-type">Document type</label>
+    <select
+      id="document-type"
+      formControlName="type"
+      [attr.aria-invalid]="showError('type') || null"
+      [attr.aria-describedby]="showError('type') ? 'document-type-error' : null"
+    >
+      <option [ngValue]="null">Select a type…</option>
+      @for (t of documentTypes; track t) {
+        <option [ngValue]="t">{{ t }}</option>
+      }
+    </select>
+    @if (showError('type')) {
+      <span id="document-type-error" class="error">Select a document type.</span>
+    }
+  </div>
+
+  <div class="field">
+    <label for="document-date">Document date</label>
+    <input
+      id="document-date"
+      type="date"
+      formControlName="date"
+      [attr.aria-invalid]="showError('date') || null"
+      [attr.aria-describedby]="showError('date') ? 'document-date-error' : null"
+    />
+    @if (showError('date')) {
+      <span id="document-date-error" class="error">Date is required.</span>
+    }
+  </div>
+
+  <div class="field">
+    <label for="document-status">Status</label>
+    <select
+      id="document-status"
+      formControlName="status"
+      [attr.aria-invalid]="showError('status') || null"
+      [attr.aria-describedby]="showError('status') ? 'document-status-error' : null"
+    >
+      <option [ngValue]="null">Select a status…</option>
+      @for (s of documentStatuses; track s) {
+        <option [ngValue]="s">{{ s }}</option>
+      }
+    </select>
+    @if (showError('status')) {
+      <span id="document-status-error" class="error">Select a status.</span>
+    }
+  </div>
+
+  @if (store.error()) {
+    <p role="alert" class="error error--store">{{ store.error() }}</p>
+  }
+
+  <div class="form__actions">
+    <button type="submit" class="btn btn--primary" [disabled]="store.loading()">
+      Create document
+    </button>
+    <button type="button" class="btn" (click)="reset()">Reset</button>
+  </div>
+</form>

@@ -1,77 +1,70 @@
-<section>
-  <h1>Documents</h1>
+<section class="page" aria-labelledby="documents-heading">
+  <h1 id="documents-heading">Document Review</h1>
 
-  <div>
-    <input
-      type="search"
-      placeholder="Search by title"
-      [value]="query()"
-      (input)="onQueryInput($event)"
-    />
+  <div class="toolbar">
+    <div class="field field--search">
+      <label for="search-documents">Search documents</label>
+      <input
+        id="search-documents"
+        type="search"
+        placeholder="Search by title"
+        [value]="query()"
+        (input)="onQueryInput($event)"
+      />
+    </div>
 
-    <select [value]="selectedType()" (change)="onSelectedTypeChange($event)">
-      <option value="All">All</option>
-      <option value="Contract">Contract</option>
-      <option value="Medical">Medical</option>
-      <option value="Email">Email</option>
-      <option value="Financial">Financial</option>
-    </select>
+    <div class="field">
+      <label for="filter-by-type">Filter by type</label>
+      <select id="filter-by-type" [value]="selectedType()" (change)="onSelectedTypeChange($event)">
+        <option value="All">All</option>
+        @for (t of documentTypes; track t) {
+          <option [value]="t">{{ t }}</option>
+        }
+      </select>
+    </div>
 
-    <button type="button" (click)="isFormOpen.set(!isFormOpen())">
-      {{ isFormOpen() ? 'Cancel' : 'New Document' }}
-    </button>
+    <button type="button" class="btn btn--primary" (click)="toggleForm()">Add document</button>
   </div>
 
-  @if (store.loading()) {
-    <p>Loading…</p>
-  } @else if (store.error()) {
-    <p class="error">{{ store.error() }}</p>
-  } @else if (filteredDocuments().length === 0) {
-    <p>No documents found.</p>
-  } @else {
-    <ul>
-      @for (doc of filteredDocuments(); track doc.id) {
-        <li>
-          <strong>{{ doc.title }}</strong>
-          <span>{{ doc.type }}</span>
-          <span>{{ doc.date }}</span>
-          <span>{{ doc.status }}</span>
-        </li>
-      }
-    </ul>
+  @if (isFormOpen()) {
+    <section class="panel" aria-labelledby="new-document-heading">
+      <h2 id="new-document-heading">New document</h2>
+      <app-document-form (closed)="isFormOpen.set(false)" />
+    </section>
   }
 
-  @if (isFormOpen()) {
-    <form (ngSubmit)="submit()">
-      <label>
-        Title
-        <input [value]="title()" (input)="onTitleInput($event)" />
-      </label>
+  @if (showPageError()) {
+    <div class="alert" role="alert">
+      <p class="alert__message">{{ store.error() }}</p>
+      <button type="button" class="btn" (click)="retry()">Retry</button>
+    </div>
+  }
 
-      <label>
-        Type
-        <select [value]="type()" (change)="onTypeChange($event)">
-          <option value="Contract">Contract</option>
-          <option value="Medical">Medical</option>
-          <option value="Email">Email</option>
-          <option value="Financial">Financial</option>
-        </select>
-      </label>
-
-      <label>
-        Date (YYYY-MM-DD)
-        <input [value]="date()" (input)="onDateInput($event)" placeholder="2026-11-22" />
-      </label>
-
-      <label>
-        Status
-        <select [value]="status()" (change)="onStatusChange($event)">
-          <option value="Reviewed">Reviewed</option>
-          <option value="Pending">Pending</option>
-        </select>
-      </label>
-
-      <button type="submit">Save</button>
-    </form>
+  @if (isLoadingEmpty()) {
+    <p class="status" role="status">Loading documents...</p>
+    <ul class="documents-grid" aria-label="Documents" aria-busy="true">
+      @for (card of skeletonCards; track card) {
+        <li class="skeleton-card" aria-hidden="true"></li>
+      }
+    </ul>
+  } @else if (isEmpty()) {
+    <div class="empty">
+      <p class="empty__title">No documents yet.</p>
+      <p class="empty__hint">Use Add document to create one.</p>
+    </div>
+  } @else if (hasNoMatches()) {
+    <div class="empty">
+      <p class="empty__title">No documents match your search.</p>
+      <button type="button" class="btn" (click)="clearFilters()">Clear filters</button>
+    </div>
+  } @else {
+    <p class="status" role="status">
+      Showing {{ filteredDocuments().length }} of {{ totalCount() }} documents
+    </p>
+    <ul class="documents-grid" aria-label="Documents">
+      @for (doc of filteredDocuments(); track doc.id) {
+        <li><app-document-card [document]="doc" /></li>
+      }
+    </ul>
   }
 </section>
