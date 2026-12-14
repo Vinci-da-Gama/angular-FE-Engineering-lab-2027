@@ -35,16 +35,22 @@ export class DocumentsPage {
     });
   });
 
-  /** Skeleton screen only when nothing is on screen yet (avoids flicker while adding). */
-  readonly isLoadingEmpty = computed(() => this.store.loading() && this.totalCount() === 0);
+  /**
+   * Skeleton screen only when the *list* is loading and nothing is on screen yet. A save
+   * never sets `loadingList`, so adding a document cannot swap the list for skeletons.
+   */
+  readonly isLoadingEmpty = computed(() => this.store.loadingList() && this.totalCount() === 0);
 
-  /** Page-level error banner is suppressed while the form is open (the form already shows it). */
+  /**
+   * The page banner reports list failures only — save failures belong to the form, which is
+   * still visible when it happens. No suppression rule is needed any more.
+   */
   readonly showPageError = computed(
-    () => this.store.error() !== null && !this.isFormOpen() && !this.store.loading(),
+    () => this.store.listError() !== null && !this.store.loadingList(),
   );
 
   readonly isEmpty = computed(
-    () => !this.store.loading() && this.totalCount() === 0 && !this.showPageError(),
+    () => !this.store.loadingList() && this.totalCount() === 0 && !this.showPageError(),
   );
 
   readonly hasNoMatches = computed(

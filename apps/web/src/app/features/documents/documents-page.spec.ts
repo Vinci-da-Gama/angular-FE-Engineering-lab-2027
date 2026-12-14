@@ -8,8 +8,10 @@ import { DocumentsStore } from './documents.store';
 interface FakeStore {
   documents: Signal<LegalDocument[]>;
   documentCount: Signal<number>;
-  loading: Signal<boolean>;
-  error: Signal<string | null>;
+  loadingList: Signal<boolean>;
+  listError: Signal<string | null>;
+  saving: Signal<boolean>;
+  saveError: Signal<string | null>;
   loadDocuments: ReturnType<typeof vi.fn>;
   addDocument: ReturnType<typeof vi.fn>;
 }
@@ -42,16 +44,20 @@ describe('DocumentsPage', () => {
   function setup(
     options: {
       documents?: LegalDocument[];
-      loading?: boolean;
-      error?: string | null;
+      loadingList?: boolean;
+      listError?: string | null;
+      saving?: boolean;
+      saveError?: string | null;
     } = {},
   ): { fixture: ComponentFixture<DocumentsPage>; component: DocumentsPage; store: FakeStore } {
     const documents = signal(options.documents ?? docs);
     const store: FakeStore = {
       documents,
       documentCount: computed(() => documents().length),
-      loading: signal(options.loading ?? false),
-      error: signal(options.error ?? null),
+      loadingList: signal(options.loadingList ?? false),
+      listError: signal(options.listError ?? null),
+      saving: signal(options.saving ?? false),
+      saveError: signal(options.saveError ?? null),
       loadDocuments: vi.fn(() => Promise.resolve()),
       addDocument: vi.fn(() => Promise.resolve(true)),
     };
@@ -109,7 +115,7 @@ describe('DocumentsPage', () => {
   });
 
   it('shows the loading state and no cards when loading with no documents', () => {
-    const { fixture } = setup({ documents: [], loading: true });
+    const { fixture } = setup({ documents: [], loadingList: true });
     fixture.detectChanges();
 
     expect(text(fixture)).toContain('Loading documents...');
@@ -118,8 +124,17 @@ describe('DocumentsPage', () => {
     expect(grid.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('keeps showing the list (no skeleton) while adding a document', () => {
-    const { fixture } = setup({ documents: docs, loading: true });
+  it('keeps showing the list (no skeleton) while the list is reloading', () => {
+    const { fixture } = setup({ documents: docs, loadingList: true });
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.css('app-document-card')).length).toBe(3);
+    expect(fixture.nativeElement.querySelector('.skeleton-card')).toBeNull();
+    expect(text(fixture)).not.toContain('Loading documents...');
+  });
+
+  it('never swaps the list for skeletons because a save is in flight', () => {
+    const { fixture } = setup({ documents: docs, saving: true });
     fixture.detectChanges();
 
     expect(fixture.debugElement.queryAll(By.css('app-document-card')).length).toBe(3);
@@ -128,7 +143,7 @@ describe('DocumentsPage', () => {
   });
 
   it('shows an error banner with Retry when the form is closed', () => {
-    const { fixture, store } = setup({ error: 'Failed to load documents.' });
+    const { fixture, store } = setup({ listError: 'Failed to load documents.' });
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
@@ -144,16 +159,27 @@ describe('DocumentsPage', () => {
     expect(store.loadDocuments).toHaveBeenCalledTimes(1);
   });
 
-  it('does not show the page error banner while the form is open', () => {
-    const { fixture, component } = setup({ error: 'Failed to add document.' });
+  it('shows the list error banner even while the form is open', () => {
+    // With the two halves split, a list error is about the list — the form being open
+    // has nothing to do with it, so no suppression rule applies any more.
+    const { fixture, component } = setup({ listError: 'Failed to load documents.' });
     component.isFormOpen.set(true);
     fixture.detectChanges();
 
+    const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain('Failed to load documents.');
+  });
+
+  it('does not put a save error in the page banner — the form owns that message', () => {
+    const { fixture } = setup({ saveError: 'Failed to add document.' });
+    fixture.detectChanges();
+
     expect(fixture.nativeElement.querySelector('.alert')).toBeNull();
+    expect(text(fixture)).not.toContain('Failed to add document.');
   });
 
   it('does not claim "Showing 0 of 0 documents" underneath a load error', () => {
-    const { fixture } = setup({ documents: [], error: 'Failed to load documents.' });
+    const { fixture } = setup({ documents: [], listError: 'Failed to load documents.' });
     fixture.detectChanges();
 
     const root = fixture.nativeElement as HTMLElement;

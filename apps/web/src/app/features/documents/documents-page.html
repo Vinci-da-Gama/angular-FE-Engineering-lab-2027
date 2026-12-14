@@ -37,7 +37,7 @@
 
   @if (showPageError()) {
     <div class="alert" role="alert">
-      <p class="alert__message">{{ store.error() }}</p>
+      <p class="alert__message">{{ store.listError() }}</p>
       <button type="button" class="btn" (click)="retry()">Retry</button>
     </div>
   }
