@@ -1,0 +1,97 @@
+import { TestBed } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { DocumentApiService } from '../../core/api/document-api.service';
+import { LegalDocument } from './document.model';
+import { DocumentsStore } from './documents.store';
+
+describe('DocumentsStore', () => {
+  let getDocuments: ReturnType<typeof vi.fn>;
+  let createDocument: ReturnType<typeof vi.fn>;
+
+  const docs: LegalDocument[] = [
+    {
+      id: 'd-001',
+      title: 'Smith v Jones Contract',
+      type: 'Contract',
+      date: '2026-11-02',
+      status: 'Reviewed',
+    },
+    {
+      id: 'd-002',
+      title: 'Medical Report',
+      type: 'Medical',
+      date: '2026-11-09',
+      status: 'Pending',
+    },
+  ];
+
+  beforeEach(() => {
+    getDocuments = vi.fn();
+    createDocument = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [{ provide: DocumentApiService, useValue: { getDocuments, createDocument } }],
+    });
+  });
+
+  it('initial state: empty documents, loading false, error null, documentCount 0', () => {
+    const store = TestBed.inject(DocumentsStore);
+    expect(store.documents()).toEqual([]);
+    expect(store.loading()).toBe(false);
+    expect(store.error()).toBeNull();
+    expect(store.documentCount()).toBe(0);
+  });
+
+  it('load success: documents populated, loading false, error null, API called once', async () => {
+    getDocuments.mockReturnValue(of(docs));
+    const store = TestBed.inject(DocumentsStore);
+    await store.loadDocuments();
+    expect(store.documents()).toEqual(docs);
+    expect(store.loading()).toBe(false);
+    expect(store.error()).toBeNull();
+    expect(getDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it('load failure: error set, loading false, documents unchanged', async () => {
+    getDocuments.mockReturnValue(throwError(() => new Error('boom')));
+    const store = TestBed.inject(DocumentsStore);
+    await store.loadDocuments();
+    expect(store.error()).toBe('Failed to load documents.');
+    expect(store.loading()).toBe(false);
+    expect(store.documents()).toEqual([]);
+  });
+
+  it('add success: returns true, document appended, loading false', async () => {
+    const created: LegalDocument = {
+      id: 'd-003',
+      title: 'New Contract',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    };
+    createDocument.mockReturnValue(of(created));
+    const store = TestBed.inject(DocumentsStore);
+    const result = await store.addDocument({
+      title: 'New Contract',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+    expect(result).toBe(true);
+    expect(store.documents()).toEqual([created]);
+    expect(store.loading()).toBe(false);
+  });
+
+  it('add failure: returns false, error set, documents unchanged', async () => {
+    createDocument.mockReturnValue(throwError(() => new Error('boom')));
+    const store = TestBed.inject(DocumentsStore);
+    const result = await store.addDocument({
+      title: 'Bad',
+      type: 'Medical',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+    expect(result).toBe(false);
+    expect(store.error()).toBe('Failed to add document.');
+    expect(store.documents()).toEqual([]);
+  });
+});
