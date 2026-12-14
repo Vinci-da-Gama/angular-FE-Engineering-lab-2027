@@ -19,3 +19,9 @@ describe('App', () => {
     expect(compiled.querySelector('.brand')?.textContent).toContain('FactTrail');
   });
 });
+
+describe('deliberate failure for CI negative check', () => {
+  it('must fail so the quality job goes red', () => {
+    expect(1).toBe(2);
+  });
+});
