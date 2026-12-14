@@ -6,9 +6,17 @@
 after `pnpm mock:api` + `pnpm dev`. Output goes to `visual-qa/`, which is git-ignored, so no
 screenshots are committed.
 
-12 screenshots: widths **1440 / 1024 / 768 / 390** × states **list / open form / form with
-validation errors**. Two extra probes were captured while reviewing: `390-long-title.png`
-(a 120-character title) and `1440-error-state.png` (mock API stopped).
+The script produces **12** screenshots: widths **1440 / 1024 / 768 / 390** × states
+**list / open form / form with validation errors**.
+
+Three further probes were captured by hand during the review. They are **not** produced by the
+script, so a fresh run leaves 12 files in `visual-qa/`, not 15:
+
+| Probe                  | What it shows                                  |
+| ---------------------- | ---------------------------------------------- |
+| `390-long-title.png`   | a 120-character title at 390 px                |
+| `768-long-title.png`   | the same title at the 768 px breakpoint        |
+| `1440-error-state.png` | the error banner after the mock API is stopped |
 
 Every step waits for a condition (`waitFor`, `waitForFunction`); there are no fixed delays.
 

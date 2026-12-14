@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "test": "pnpm --dir apps/web test",
+    "test:coverage": "pnpm --dir apps/web test:coverage",
     "dev": "pnpm --dir apps/web start",
     "build": "pnpm --dir apps/web build",
     "lint": "pnpm --dir apps/web exec ng lint",
@@ -22,6 +23,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@playwright/test": "^1.66.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",

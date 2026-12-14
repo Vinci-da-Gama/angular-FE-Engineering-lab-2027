@@ -18,3 +18,30 @@
   color: var(--ft-color-primary);
   letter-spacing: -0.01em;
 }
+
+/*
+ * First tab stop on the page: off-screen until it takes focus, so keyboard and
+ * screen-reader users can jump straight past the header. `:focus` rather than
+ * `:focus-visible` — a skip link is only ever revealed by keyboard or AT focus.
+ */
+.skip-link {
+  position: absolute;
+  top: var(--ft-space-2);
+  left: -9999px;
+  z-index: 10;
+  padding: var(--ft-space-2) var(--ft-space-4);
+  font-weight: 600;
+  color: var(--ft-color-primary);
+  background: var(--ft-color-surface);
+  border: 1px solid var(--ft-color-primary);
+  border-radius: var(--ft-radius);
+
+  &:focus {
+    left: var(--ft-space-4);
+  }
+}
+
+/* `<main>` is a focus target for the skip link, not a control: no focus ring. */
+main:focus {
+  outline: none;
+}
