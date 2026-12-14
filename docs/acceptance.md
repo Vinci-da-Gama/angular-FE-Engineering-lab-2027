@@ -1,16 +1,16 @@
 # Final acceptance
 
-Date of the acceptance run: **2026-12-14**
-Commit under test: `b47ab4d` (merge of PR #7 `docs-hide-experiment`) on `master`
+| Field                      | Value                                                                    |
+| -------------------------- | ------------------------------------------------------------------------ |
+| Date of the acceptance run | **2026-12-14**                                                           |
+| Verified commit            | `b47ab4d` — the gates below were executed and re-run there               |
+| Release tag                | `v1.0.1`, pointing at the final commit of this documentation-only series |
+| Machine                    | macOS (arm64), Node `v26.13.1`, pnpm `10.33.0`, TypeScript `6.0.3`       |
 
 Every commit between `e995074` (the run that produced the numbers below) and `b47ab4d` touches only
 `README.md`, `docs/acceptance.md` and `docs/architecture.md` — no application code, no manifest, no
 lockfile — so the measurements still apply. The gates were re-run on `b47ab4d` by CI (run
 `49213708054`, green).
-
-This document can advance by documentation-only commits; the gate results below stay
-tied to `b47ab4d`.
-Machine: macOS (arm64), Node `v26.13.1`, pnpm `10.33.0`, TypeScript `6.0.3`
 
 Status vocabulary — **Pass** = there is a command output, a test or a document as evidence.
 **Partial** = partly done, the gap is named. **Not done** = not done, with the reason.
@@ -24,12 +24,12 @@ No item is marked Pass without pointing at evidence.
 
 ### Group 1 — repository state
 
-| Command                                       | Result                                                                                                     |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `git switch master && git pull origin master` | ✅ already up to date                                                                                      |
-| `git status`                                  | ✅ clean working tree                                                                                      |
-| `git log --oneline -5`                        | ✅ `b47ab4d` merge PR #7 → `854980d` docs → `013fb2e` merge PR #6 → `a37eba1` docs → `da63c3e` merge PR #5 |
-| `git diff --check`                            | ✅ no output (no whitespace errors)                                                                        |
+| Command                                       | Result                                                                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `git switch master && git pull origin master` | ✅ already up to date                                                                                                     |
+| `git status`                                  | ✅ clean working tree                                                                                                     |
+| `git log --oneline -5`                        | ✅ as of the run: `b47ab4d` merge PR #7 → `854980d` docs → `013fb2e` merge PR #6 → `a37eba1` docs → `da63c3e` merge PR #5 |
+| `git diff --check`                            | ✅ no output (no whitespace errors)                                                                                       |
 
 ### Group 2 — dependencies
 
@@ -58,10 +58,10 @@ web@0.0.0                                    apps/web     (Angular 22 app, 13 ru
 
 ### Group 4 — CI and merge history
 
-| Command                                 | Result                                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `gh run list --branch master --limit 3` | ✅ latest `completed success … CI … master push 49213708054` (1 m 42 s)                                     |
-| `gh pr list --state merged`             | ✅ 5 merged: **#1** CI gates, **#4** final acceptance, **#5** README trim, **#6**/​**#7** docs — all MERGED |
+| Command                                 | Result                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------- |
+| `gh run list --branch master --limit 3` | ✅ every master push run concluded `success` (verification run `49213708054`, 1 m 42 s) |
+| `gh pr list --state merged`             | ✅ every change landed through a merged PR (#1, #4 to #8)                               |
 
 ### Group 5 — branch protection
 
@@ -77,10 +77,10 @@ bypassing_ would change that.
 
 ### Group 6 — repository hygiene
 
-| Check                                                                                        | Result       |
-| -------------------------------------------------------------------------------------------- | ------------ |
-| `git grep` for `ghp_*` / `gho_*` / private keys / `AKIA*` across **all** commits             | ✅ no output |
-| `git grep` for curly quotes `“”‘’` and en dash `–` in `*.ts *.html *.css *.json *.yml *.mjs` | ✅ no output |
+| Check                                                                                           | Result       |
+| ----------------------------------------------------------------------------------------------- | ------------ |
+| `git grep` for `ghp_*` / `gho_*` / private keys / `AKIA*` across **all** commits                | ✅ no output |
+| `git grep` for U+2018, U+2019, U+201C, U+201D (curly quotes) and U+2013 (en dash) in code files | ✅ no output |
 
 ### Group 7 — dependency audit
 

@@ -379,7 +379,7 @@ Listed honestly, because a green CI does not mean "ready for production".
 ```mermaid
 flowchart LR
     PR["🔀 Pull request"] --> Q["quality<br/>≈32 s"]
-    PR --> E["e2e<br/>≈2 min 20 s"]
+    PR --> E["e2e<br/>≈2 min"]
     Q --> G{"branch protection"}
     E --> G
     G -->|all green| M["✅ merge allowed"]
@@ -389,7 +389,7 @@ flowchart LR
 | Job       | Steps                                                                                                           | Typical duration |
 | --------- | --------------------------------------------------------------------------------------------------------------- | ---------------: |
 | `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build                 |         **32 s** |
-| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |   **2 min 20 s** |
+| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |        **2 min** |
 
 Least privilege by design: `permissions: contents: read`, `persist-credentials: false`, `HUSKY: 0`,
 no secrets, no deployment, no `pull_request_target`. Concurrency cancels superseded runs on pull
