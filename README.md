@@ -98,6 +98,21 @@ service knows a URL exists. Components never import `HttpClient`, and only the s
 | `form` value / validity / touched     | 📝 `DocumentForm`            | Local to the form                                      |
 | `dateValue` (UTC)                     | 🖼️ `DocumentCard` `computed` | Presentation concern                                   |
 
+### Repository layout
+
+```
+angular-FE-Engineering-lab-2027/
+├── apps/web/                    🖼️ the Angular 22 application (SSR)
+├── packages/shared-ui/          📦 @fe-lab/shared-ui — workspace skeleton, no components yet
+├── mock-api/server.mjs          🐣 in-memory mock API on :3700 (node:http, no deps)
+├── e2e/                         🎭 8 Playwright spec files
+├── docs/                        📚 architecture, acceptance, performance, QA, a11y, review
+├── scripts/                     🛠️ performance + screenshot measurement (no deps)
+├── .github/workflows/ci.yml     🔄 quality + e2e jobs
+├── playwright.config.ts         🎭 3 browser projects
+└── pnpm-workspace.yaml          🧩 apps/* + packages/*
+```
+
 ### Layers at a glance
 
 ```
@@ -336,11 +351,59 @@ items are still marked _Not performed_ and need a human.
 
 | Document                                                                      | Contents                                                                              |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 🧭 [`docs/architecture.md`](docs/architecture.md)                             | Every architectural choice: where it is used, why, and what it costs                  |
+| ✅ [`docs/acceptance.md`](docs/acceptance.md)                                 | Evidence matrix: every claim mapped to a command output, a test or a file             |
 | 📊 [`docs/performance-report.md`](docs/performance-report.md)                 | Bundle breakdown, paint metrics, hydration timing, memory churn                       |
 | 🎨 [`docs/visual-qa.md`](docs/visual-qa.md)                                   | 12 screenshots reviewed, measured contrast, 1 defect fixed, false positives dismissed |
 | 🔎 [`docs/code-review.md`](docs/code-review.md)                               | Severity-rated findings, one fix, two rejected suggestions                            |
 | ♿ [`docs/accessibility-manual-check.md`](docs/accessibility-manual-check.md) | Manual VoiceOver checklist                                                            |
 | 🛠️ `scripts/`                                                                 | `measure-performance.mjs`, `capture-visual-qa.mjs` — no extra dependencies            |
+
+---
+
+## ⚠️ Known limitations
+
+Listed honestly, because a green CI does not mean "ready for production".
+
+| #   | Limitation                                                                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 🐣 **The mock API is development only** — no authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                                     |
+| 2   | 🖥️ **E2E runs against the dev server.** SSR works only because `ng serve` proxies `/api`; a production `node dist/web/server/server.mjs` has no such proxy, so a real deployment needs an absolute API URL or its own proxy. |
+| 3   | 🧩 **The custom element is not independently distributable.** It ships inside this app's bundle and depends on its Angular runtime; a standalone build is out of scope.                                                      |
+| 4   | 📦 **`packages/shared-ui` is a workspace skeleton only** — the package is wired into the workspace but no components have been migrated into it.                                                                             |
+| 5   | ⌨️ **macOS WebKit does not Tab to buttons** unless Full Keyboard Access is enabled. One `test.fixme` documents it; Chromium and Firefox assert the full Tab order.                                                           |
+| 6   | ♿ **No manual screen-reader pass has been run.** The 12 VoiceOver checklist items are marked _Not performed_ — automated axe coverage is not a conformance claim.                                                           |
+| 7   | 📈 **Change-detection profiling was not measured.** Angular DevTools cannot be driven from Playwright and no manual session was recorded.                                                                                    |
+| 8   | 🧠 **`loading` / `error` are shared between loading and saving** (finding M1 in the code review) — deliberately deferred; the UI compensates with display rules.                                                             |
+
+---
+
+## 🔄 Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to `master`.
+
+```mermaid
+flowchart LR
+    PR["🔀 Pull request"] --> Q["quality<br/>≈32 s"]
+    PR --> E["e2e<br/>≈2 min 20 s"]
+    Q --> G{"branch protection"}
+    E --> G
+    G -->|all green| M["✅ merge allowed"]
+    G -->|any red| B["⛔ merge blocked"]
+```
+
+| Job       | Steps                                                                                                           | Typical duration |
+| --------- | --------------------------------------------------------------------------------------------------------------- | ---------------: |
+| `quality` | frozen-lockfile install → ESLint → Prettier check → unit + integration tests → production build                 |         **32 s** |
+| `e2e`     | frozen-lockfile install → three Playwright engines with `--with-deps` → full suite → upload `playwright-report` |   **2 min 20 s** |
+
+Least privilege by design: `permissions: contents: read`, `persist-credentials: false`, `HUSKY: 0`,
+no secrets, no deployment, no `pull_request_target`. Concurrency cancels superseded runs on pull
+requests only, so `master` keeps a complete history.
+
+**Branch protection on `master`** requires a pull request and both checks before merging
+(`enforce_admins` is off, so the owner can still push directly). The gate was verified by pushing a
+deliberately failing test: `quality` went red and the PR became unmergeable.
 
 ---
 
