@@ -34,8 +34,11 @@ pnpm dev        # terminal 2 → http://localhost:3600/documents
 Open **http://localhost:3600/documents** 🎉 — for E2E, install the browsers once:
 `pnpm exec playwright install chromium firefox webkit`.
 
-Needs Node `^22.22.3 \|\| ^24.15.0 \|\| ^26.0.0`, pnpm `10.33.0` (corepack) and TypeScript `6.0.x`.
-Run `pnpm exec tsc`, never a global `tsc` — TypeScript 7 will not type-check this project.
+Needs Node `^22.22.3 \|\| ^24.15.0 \|\| ^26.0.0`, pnpm `10.33.0` (corepack) and TypeScript `6.0.x`
+(Angular 22 accepts only 6.0). The pinned compiler is installed at the repo root as well as in
+`apps/web`, so `pnpm exec tsc --version` reports `6.0.3` from either directory. Type-check with
+`pnpm typecheck` (app) or `pnpm typecheck:specs` (tests) — a globally installed `tsc` is a
+different compiler from the one the build and CI use.
 
 ---
 
@@ -82,6 +85,7 @@ Repository layout: `apps/web` (the app) · `packages/shared-ui` (workspace skele
 | `pnpm test:coverage` 📈                | Same suite + v8 coverage; thresholds live in `angular.json`    |
 | `pnpm e2e` 🎭                          | Playwright — starts the mock API and dev server automatically  |
 | `pnpm lint` 🔍                         | ESLint (flat config, type-aware, `@angular-eslint`)            |
+| `pnpm typecheck` / `typecheck:specs`   | `tsc --noEmit` over the app / the specs, with the pinned 6.0.3 |
 | `pnpm format` / `pnpm format:check` ✨ | Prettier write / verify                                        |
 | `pnpm husky:version` 🪝                | Print the installed husky version                              |
 
