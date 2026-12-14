@@ -1,0 +1,77 @@
+<section>
+  <h1>Documents</h1>
+
+  <div>
+    <input
+      type="search"
+      placeholder="Search by title"
+      [value]="query()"
+      (input)="onQueryInput($event)"
+    />
+
+    <select [value]="selectedType()" (change)="onSelectedTypeChange($event)">
+      <option value="All">All</option>
+      <option value="Contract">Contract</option>
+      <option value="Medical">Medical</option>
+      <option value="Email">Email</option>
+      <option value="Financial">Financial</option>
+    </select>
+
+    <button type="button" (click)="isFormOpen.set(!isFormOpen())">
+      {{ isFormOpen() ? 'Cancel' : 'New Document' }}
+    </button>
+  </div>
+
+  @if (store.loading()) {
+    <p>Loading…</p>
+  } @else if (store.error()) {
+    <p class="error">{{ store.error() }}</p>
+  } @else if (filteredDocuments().length === 0) {
+    <p>No documents found.</p>
+  } @else {
+    <ul>
+      @for (doc of filteredDocuments(); track doc.id) {
+        <li>
+          <strong>{{ doc.title }}</strong>
+          <span>{{ doc.type }}</span>
+          <span>{{ doc.date }}</span>
+          <span>{{ doc.status }}</span>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (isFormOpen()) {
+    <form (ngSubmit)="submit()">
+      <label>
+        Title
+        <input [value]="title()" (input)="onTitleInput($event)" />
+      </label>
+
+      <label>
+        Type
+        <select [value]="type()" (change)="onTypeChange($event)">
+          <option value="Contract">Contract</option>
+          <option value="Medical">Medical</option>
+          <option value="Email">Email</option>
+          <option value="Financial">Financial</option>
+        </select>
+      </label>
+
+      <label>
+        Date (YYYY-MM-DD)
+        <input [value]="date()" (input)="onDateInput($event)" placeholder="2026-11-22" />
+      </label>
+
+      <label>
+        Status
+        <select [value]="status()" (change)="onStatusChange($event)">
+          <option value="Reviewed">Reviewed</option>
+          <option value="Pending">Pending</option>
+        </select>
+      </label>
+
+      <button type="submit">Save</button>
+    </form>
+  }
+</section>
