@@ -118,7 +118,7 @@ curl -s http://localhost:3700/api/documents | jq 'length'   # → 4
 | App shell   | `app.spec.ts`                   |      2 | creates the app, renders the brand                   |
 | **Total**   | **8 files**                     | **71** |                                                      |
 
-- **E2E**: 28 scenarios × 3 engines → 74 runs (axe on Chromium only, `grepInvert` skips `@axe`
+- **E2E**: 32 scenarios × 3 engines → 86 runs (axe on Chromium only, `grepInvert` skips `@axe`
   elsewhere). Two `test.fixme` are documented platform behaviour: macOS WebKit puts neither links
   nor buttons in the Tab order without Full Keyboard Access.
 - **Coverage**: statements 96.0 / branches 92.0 / functions 95.1 / lines 95.4, with thresholds

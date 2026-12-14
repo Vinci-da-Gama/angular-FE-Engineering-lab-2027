@@ -1,5 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
+import { DOCUMENT_BADGE_TAG } from '../apps/web/src/app/elements/document-badge-tag';
+
+/**
+ * The date the form fills in. Fixed on purpose: the assertions must not depend on the
+ * day the suite runs, and there is no date-range rule to satisfy.
+ */
+export const VALID_FORM_DATE = '2026-12-14';
 
 /** WCAG 2.2 AA rule set. */
 export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -25,7 +32,7 @@ export async function axeViolations(page: Page) {
  * for it proves the client application has bootstrapped and is safe to drive.
  */
 export async function awaitAppReady(page: Page): Promise<void> {
-  await page.waitForFunction(() => customElements.get('facttrail-document-badge') !== undefined);
+  await page.waitForFunction((tag) => customElements.get(tag) !== undefined, DOCUMENT_BADGE_TAG);
 }
 
 /** Navigate to /documents and wait until the hydrated client app is driving the page. */
@@ -37,6 +44,6 @@ export async function gotoDocuments(page: Page): Promise<void> {
 export async function fillValidForm(page: Page, title: string): Promise<void> {
   await page.getByLabel('Document title', { exact: true }).fill(title);
   await page.getByLabel('Document type', { exact: true }).selectOption('Contract');
-  await page.getByLabel('Document date', { exact: true }).fill('2026-12-14');
+  await page.getByLabel('Document date', { exact: true }).fill(VALID_FORM_DATE);
   await page.getByLabel('Status', { exact: true }).selectOption('Pending');
 }

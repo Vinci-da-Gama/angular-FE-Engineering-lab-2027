@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
 
-const PORT = 3700;
+// 3700 is the default every other file assumes; PORT lets a port clash be resolved
+// without editing code.
+const PORT = Number(process.env.PORT ?? 3700);
 
 const DOCUMENT_TYPES = ['Contract', 'Medical', 'Email', 'Financial'];
 const DOCUMENT_STATUSES = ['Reviewed', 'Pending'];

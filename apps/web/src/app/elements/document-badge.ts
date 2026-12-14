@@ -28,18 +28,18 @@ import { DOCUMENT_STATUSES } from '../features/documents/document.model';
       }
 
       .badge--reviewed {
-        color: var(--fb-badge-reviewed-text, #14532d);
-        background: var(--fb-badge-reviewed-bg, #dcfce7);
+        color: var(--ft-badge-reviewed-text, #14532d);
+        background: var(--ft-badge-reviewed-bg, #dcfce7);
       }
 
       .badge--pending {
-        color: var(--fb-badge-pending-text, #78350f);
-        background: var(--fb-badge-pending-bg, #fef3c7);
+        color: var(--ft-badge-pending-text, #78350f);
+        background: var(--ft-badge-pending-bg, #fef3c7);
       }
 
       .badge--unknown {
-        color: var(--fb-badge-unknown-text, #374151);
-        background: var(--fb-badge-unknown-bg, #e5e7eb);
+        color: var(--ft-badge-unknown-text, #374151);
+        background: var(--ft-badge-unknown-bg, #e5e7eb);
       }
     `,
   ],
