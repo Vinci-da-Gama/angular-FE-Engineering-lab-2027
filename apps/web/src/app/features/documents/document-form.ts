@@ -67,7 +67,7 @@ export class DocumentForm {
   }
 
   async onSubmit(): Promise<void> {
-    if (this.store.loading()) {
+    if (this.store.saving()) {
       return;
     }
     this.submitted.set(true);

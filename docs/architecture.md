@@ -48,12 +48,14 @@ methods; they never write state. This is enforced, not just documented:
   be the wrong tool for `addDocument`, where cancelling an in-flight write would lose the save.
   Revisit it only if the page starts re-loading concurrently (polling, repeated refresh, reactive
   filters).
-- ⚠️ **Known limitation (not fixed):** `loading` and `error` are shared by loading and saving.
-  `DocumentsPage` compensates with UI rules (`isLoadingEmpty`, `showPageError` at
-  `documents-page.ts:48` and `:51`), but after a failed _load_ the user can open the form and see
-  "Failed to load documents." inside the form's own `role="alert"`. This is finding **M1** in
-  [`code-review.md`](code-review.md) — confirmed, deliberately deferred because splitting the
-  fields touches the store, two components and six spec files.
+- ✅ **The list half and the save half are separate** (`loadingList` / `listError` and
+  `saving` / `saveError`), which was finding **M1** in [`code-review.md`](code-review.md). The page
+  reads only the list fields, the form only the save fields, so the two UI compensations this
+  used to need are gone: `isLoadingEmpty` no longer has to mean "loading and not saving" (a save
+  never sets `loadingList`), and `showPageError` no longer suppresses itself while the form is
+  open — a list error is about the list. Cost: two fields instead of one, and four spec files to
+  update. Rejected alternative: a discriminated `status: 'idle' | 'loading' | 'error'` per
+  operation, which buys exhaustive switches the UI never needed.
 
 ---
 
@@ -214,7 +216,7 @@ guarantee the required 3 / 2 / 1 columns.
 
 | Level              | What it proves                                                                                                            | Evidence                        |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Unit (62)          | Logic: validators, store transitions, component state, card rendering, element registration                               | 6 spec files                    |
+| Unit (66)          | Logic: validators, store transitions, component state, card rendering, element registration                               | 6 spec files                    |
 | Integration (9)    | Real `DocumentsStore` + real `DocumentApiService`, only HTTP faked with `HttpTestingController`, real components rendered | `documents.integration.spec.ts` |
 | E2E (27 scenarios) | Real browser: main flows, routing, responsive breakpoints, cross-browser, keyboard, axe                                   | 9 spec files × 3 engines        |
 
@@ -351,7 +353,7 @@ cheaper guard.
   ignored by the preset's defaults, so GitHub merges stay valid. Verified: a type-less message and
   a 120-character body line both fail the hook.
 - **Coverage**: `pnpm test:coverage` (v8) with thresholds in `angular.json` — statements 90,
-  branches 85, functions 90, lines 90. Current: **96.00 / 92.02 / 95.08 / 95.35**, so the gate has
+  branches 85, functions 90, lines 90. Current: **96.04 / 91.97 / 95.08 / 95.42**, so the gate has
   headroom but will catch a drop. CI runs the suite through this script, so the thresholds are
   enforced rather than advisory.
 - **Production smoke**: after the build, CI starts `dist/web/server/server.mjs` and asserts
@@ -382,14 +384,13 @@ positives in [`visual-qa.md`](visual-qa.md).
 
 ## Known limitations
 
-| #   | Limitation                                                  | Detail                                                                                                                                                                                                 |
-| --- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| a   | The mock API is development-only                            | No authentication, no per-request authorisation, in-memory storage, and it does not enforce the 120-character title limit the client enforces.                                                         |
-| b   | E2E runs against the dev server                             | `ng serve` is what the e2e job drives. The production bundle is smoke-tested in CI (`/healthz`, `/documents`, `/` redirect, 404 page) but never deployed; it needs `API_BASE_URL` and `ALLOWED_HOSTS`. |
-| c   | The custom element is not independently distributable       | It ships with the app and depends on its Angular runtime.                                                                                                                                              |
-| d   | The production SSR server ships untested against a real API | The `API_BASE_URL` token exists and is unit-tested, but no run has pointed the built server at a deployed API.                                                                                         |
-| e   | WebKit does not Tab to buttons                              | macOS WebKit skips buttons in the Tab order unless Full Keyboard Access is enabled. One `test.fixme` documents it; Firefox and Chromium assert the full order.                                         |
-| f   | `packages/shared-ui` is only a workspace skeleton           | The package exists and is wired into the pnpm workspace, but **no components have been migrated into it**.                                                                                             |
-| g   | Screen-reader verification was not performed                | No manual VoiceOver pass has been done; the checklist exists but its 12 items are unmarked.                                                                                                            |
-| h   | Change-detection profiling was not measured                 | Angular DevTools cannot be driven from Playwright, and no manual profiling session was recorded, so `docs/performance-report.md` marks it _Not measured_.                                              |
-| i   | `loading` / `error` are shared between load and save        | Confirmed as finding M1 in the code review and deliberately deferred.                                                                                                                                  |
+| #   | Limitation                                                  | Detail                                                                                                                                                                                                                                          |
+| --- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a   | The mock API is development-only                            | No authentication, no per-request authorisation, in-memory storage, no persistence. Title, type, date and status are validated the same way the client validates them (the limits are restated there and pinned by `e2e/api-contract.spec.ts`). |
+| b   | E2E runs against the dev server                             | `ng serve` is what the e2e job drives. The production bundle is smoke-tested in CI (`/healthz`, `/documents`, `/` redirect, 404 page) but never deployed; it needs `API_BASE_URL` and `ALLOWED_HOSTS`.                                          |
+| c   | The custom element is not independently distributable       | It ships with the app and depends on its Angular runtime.                                                                                                                                                                                       |
+| d   | The production SSR server ships untested against a real API | The `API_BASE_URL` token exists and is unit-tested, but no run has pointed the built server at a deployed API.                                                                                                                                  |
+| e   | WebKit does not Tab to buttons                              | macOS WebKit skips buttons in the Tab order unless Full Keyboard Access is enabled. One `test.fixme` documents it; Firefox and Chromium assert the full order.                                                                                  |
+| f   | `packages/shared-ui` is only a workspace skeleton           | The package exists and is wired into the pnpm workspace, but **no components have been migrated into it**.                                                                                                                                      |
+| g   | Screen-reader verification was not performed                | No manual VoiceOver pass has been done; the checklist exists but its 12 items are unmarked.                                                                                                                                                     |
+| h   | Change-detection profiling was not measured                 | Angular DevTools cannot be driven from Playwright, and no manual profiling session was recorded, so `docs/performance-report.md` marks it _Not measured_.                                                                                       |

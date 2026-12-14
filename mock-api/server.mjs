@@ -7,6 +7,12 @@ const PORT = Number(process.env.PORT ?? 3700);
 const DOCUMENT_TYPES = ['Contract', 'Medical', 'Email', 'Financial'];
 const DOCUMENT_STATUSES = ['Reviewed', 'Pending'];
 
+// Mirror of TITLE_MIN_LENGTH / TITLE_MAX_LENGTH in
+// apps/web/src/app/features/documents/document.model.ts. The client validates first; this
+// is the second line of defence, and e2e/api-contract.spec.ts keeps the two copies honest.
+const TITLE_MIN_LENGTH = 3;
+const TITLE_MAX_LENGTH = 120;
+
 let documents = [
   {
     id: 'd-001',
@@ -71,8 +77,15 @@ function readJsonBody(req) {
 
 function validate(doc) {
   const errors = [];
-  if (typeof doc?.title !== 'string' || doc.title.trim() === '') {
+  const title = doc?.title;
+  if (typeof title !== 'string' || title.trim() === '') {
     errors.push('title must be a non-empty string');
+  } else if (title.trim().length < TITLE_MIN_LENGTH) {
+    // Trimmed length, like the client's own validator: " a " is not a 3-character title.
+    errors.push(`title must be at least ${TITLE_MIN_LENGTH} characters`);
+  } else if (title.length > TITLE_MAX_LENGTH) {
+    // Raw length, like Validators.maxLength: trailing spaces still count towards the limit.
+    errors.push(`title must be at most ${TITLE_MAX_LENGTH} characters`);
   }
   if (!DOCUMENT_TYPES.includes(doc?.type)) {
     errors.push(`type must be one of: ${DOCUMENT_TYPES.join(', ')}`);

@@ -7,14 +7,22 @@ import { LegalDocument, NewLegalDocument } from './document.model';
 
 interface DocumentsState {
   documents: LegalDocument[];
-  loading: boolean;
-  error: string | null;
+  /** A list load is in flight. Never true because of a save. */
+  loadingList: boolean;
+  /** Why the last list load failed, if it did. */
+  listError: string | null;
+  /** A create is in flight. Never true because of a list load. */
+  saving: boolean;
+  /** Why the last create failed, if it did. */
+  saveError: string | null;
 }
 
 const initialState: DocumentsState = {
   documents: [],
-  loading: false,
-  error: null,
+  loadingList: false,
+  listError: null,
+  saving: false,
+  saveError: null,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,37 +70,37 @@ export const DocumentsStore = signalStore(
     return {
       async loadDocuments(): Promise<void> {
         const sequence = ++loadSequence;
-        patchState(store, { loading: true, error: null });
+        patchState(store, { loadingList: true, listError: null });
         try {
           const documents = await firstValueFrom(api.getDocuments());
           if (sequence !== loadSequence) {
             return;
           }
-          patchState(store, { documents, loading: false });
+          patchState(store, { documents, loadingList: false });
         } catch (error) {
           if (sequence !== loadSequence) {
             return;
           }
           patchState(store, {
-            loading: false,
-            error: describeFailure(error, 'Failed to load documents.'),
+            loadingList: false,
+            listError: describeFailure(error, 'Failed to load documents.'),
           });
         }
       },
 
       async addDocument(doc: NewLegalDocument): Promise<boolean> {
-        patchState(store, { loading: true, error: null });
+        patchState(store, { saving: true, saveError: null });
         try {
           const created = await firstValueFrom(api.createDocument(doc));
           patchState(store, {
             documents: [...store.documents(), created],
-            loading: false,
+            saving: false,
           });
           return true;
         } catch (error) {
           patchState(store, {
-            loading: false,
-            error: describeFailure(error, 'Failed to add document.'),
+            saving: false,
+            saveError: describeFailure(error, 'Failed to add document.'),
           });
           return false;
         }

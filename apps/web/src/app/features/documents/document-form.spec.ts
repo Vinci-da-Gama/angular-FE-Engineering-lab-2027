@@ -7,17 +7,17 @@ describe('DocumentForm', () => {
   let component: DocumentForm;
   let fixture: ComponentFixture<DocumentForm>;
   let addDocument: ReturnType<typeof vi.fn>;
-  let loading: ReturnType<typeof signal<boolean>>;
-  let error: ReturnType<typeof signal<string | null>>;
+  let saving: ReturnType<typeof signal<boolean>>;
+  let saveError: ReturnType<typeof signal<string | null>>;
 
   beforeEach(async () => {
     addDocument = vi.fn().mockResolvedValue(true);
-    loading = signal(false);
-    error = signal<string | null>(null);
+    saving = signal(false);
+    saveError = signal<string | null>(null);
 
     await TestBed.configureTestingModule({
       imports: [DocumentForm],
-      providers: [{ provide: DocumentsStore, useValue: { addDocument, loading, error } }],
+      providers: [{ provide: DocumentsStore, useValue: { addDocument, saving, saveError } }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DocumentForm);
@@ -105,7 +105,7 @@ describe('DocumentForm', () => {
 
   it('keeps values and does not emit closed on failure', async () => {
     addDocument.mockResolvedValue(false);
-    error.set('Failed to add document.');
+    saveError.set('Failed to add document.');
     const closed = vi.fn();
     component.closed.subscribe(closed);
     component.form.setValue({
@@ -133,8 +133,8 @@ describe('DocumentForm', () => {
     expect(component.submitted()).toBe(false);
   });
 
-  it('does not call addDocument while loading', async () => {
-    loading.set(true);
+  it('does not call addDocument while a save is already in flight', async () => {
+    saving.set(true);
     component.form.setValue({
       title: 'Valid Title',
       type: 'Contract',
@@ -181,7 +181,7 @@ describe('DocumentForm', () => {
   });
 
   it('announces the store error in a role="alert" region', () => {
-    error.set('Failed to add document.');
+    saveError.set('Failed to add document.');
     fixture.detectChanges();
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]') as HTMLElement;

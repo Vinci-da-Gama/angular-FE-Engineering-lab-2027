@@ -71,12 +71,12 @@
     }
   </div>
 
-  @if (store.error()) {
-    <p role="alert" class="error error--store">{{ store.error() }}</p>
+  @if (store.saveError()) {
+    <p role="alert" class="error error--store">{{ store.saveError() }}</p>
   }
 
   <div class="form__actions">
-    <button type="submit" class="btn btn--primary" [disabled]="store.loading()">
+    <button type="submit" class="btn btn--primary" [disabled]="store.saving()">
       Create document
     </button>
     <button type="button" class="btn" (click)="reset()">Reset</button>

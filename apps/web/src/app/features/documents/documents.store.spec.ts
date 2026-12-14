@@ -34,11 +34,13 @@ describe('DocumentsStore', () => {
     });
   });
 
-  it('initial state: empty documents, loading false, error null, documentCount 0', () => {
+  it('initial state: no documents, nothing loading, no errors, documentCount 0', () => {
     const store = TestBed.inject(DocumentsStore);
     expect(store.documents()).toEqual([]);
-    expect(store.loading()).toBe(false);
-    expect(store.error()).toBeNull();
+    expect(store.loadingList()).toBe(false);
+    expect(store.listError()).toBeNull();
+    expect(store.saving()).toBe(false);
+    expect(store.saveError()).toBeNull();
     expect(store.documentCount()).toBe(0);
   });
 
@@ -47,8 +49,8 @@ describe('DocumentsStore', () => {
     const store = TestBed.inject(DocumentsStore);
     await store.loadDocuments();
     expect(store.documents()).toEqual(docs);
-    expect(store.loading()).toBe(false);
-    expect(store.error()).toBeNull();
+    expect(store.loadingList()).toBe(false);
+    expect(store.listError()).toBeNull();
     expect(getDocuments).toHaveBeenCalledTimes(1);
   });
 
@@ -56,8 +58,8 @@ describe('DocumentsStore', () => {
     getDocuments.mockReturnValue(throwError(() => new Error('boom')));
     const store = TestBed.inject(DocumentsStore);
     await store.loadDocuments();
-    expect(store.error()).toBe('Failed to load documents.');
-    expect(store.loading()).toBe(false);
+    expect(store.listError()).toBe('Failed to load documents.');
+    expect(store.loadingList()).toBe(false);
     expect(store.documents()).toEqual([]);
   });
 
@@ -79,7 +81,7 @@ describe('DocumentsStore', () => {
     });
     expect(result).toBe(true);
     expect(store.documents()).toEqual([created]);
-    expect(store.loading()).toBe(false);
+    expect(store.saving()).toBe(false);
   });
 
   it('add failure: returns false, error set, documents unchanged', async () => {
@@ -92,7 +94,7 @@ describe('DocumentsStore', () => {
       status: 'Pending',
     });
     expect(result).toBe(false);
-    expect(store.error()).toBe('Failed to add document.');
+    expect(store.saveError()).toBe('Failed to add document.');
     expect(store.documents()).toEqual([]);
   });
 
@@ -102,13 +104,13 @@ describe('DocumentsStore', () => {
     const store = TestBed.inject(DocumentsStore);
 
     const pending = store.loadDocuments();
-    expect(store.loading()).toBe(true);
+    expect(store.loadingList()).toBe(true);
 
     subject.next(docs);
     subject.complete();
     await pending;
 
-    expect(store.loading()).toBe(false);
+    expect(store.loadingList()).toBe(false);
     expect(store.documents()).toEqual(docs);
   });
 
@@ -116,12 +118,12 @@ describe('DocumentsStore', () => {
     getDocuments.mockReturnValue(throwError(() => new Error('boom')));
     const store = TestBed.inject(DocumentsStore);
     await store.loadDocuments();
-    expect(store.error()).toBe('Failed to load documents.');
+    expect(store.listError()).toBe('Failed to load documents.');
 
     getDocuments.mockReturnValue(of(docs));
     await store.loadDocuments();
 
-    expect(store.error()).toBeNull();
+    expect(store.listError()).toBeNull();
     expect(store.documents()).toEqual(docs);
   });
 
@@ -168,7 +170,7 @@ describe('DocumentsStore', () => {
     await firstLoad;
 
     expect(store.documents().map((doc) => doc.id)).toEqual(['d-009']);
-    expect(store.loading()).toBe(false);
+    expect(store.loadingList()).toBe(false);
   });
 
   it('surfaces the server validation messages from a 400 instead of a blanket failure', async () => {
@@ -188,7 +190,66 @@ describe('DocumentsStore', () => {
     });
 
     expect(result).toBe(false);
-    expect(store.error()).toBe('Failed to add document. title must be a non-empty string');
+    expect(store.saveError()).toBe('Failed to add document. title must be a non-empty string');
+  });
+
+  it('keeps the list half and the save half independent', async () => {
+    const store = TestBed.inject(DocumentsStore);
+
+    // A failing save must not look like a failed list load...
+    createDocument.mockReturnValue(throwError(() => new Error('boom')));
+    await store.addDocument({
+      title: 'Anything',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+    expect(store.saveError()).toBe('Failed to add document.');
+    expect(store.listError()).toBeNull();
+    expect(store.loadingList()).toBe(false);
+
+    // ...and a failing load must not look like a failed save.
+    getDocuments.mockReturnValue(throwError(() => new Error('boom')));
+    await store.loadDocuments();
+    expect(store.listError()).toBe('Failed to load documents.');
+    expect(store.saveError()).toBe('Failed to add document.');
+  });
+
+  it('reports the in-flight flag for the operation that is actually running', async () => {
+    const documentsRequest = new Subject<LegalDocument[]>();
+    getDocuments.mockReturnValue(documentsRequest.asObservable());
+    const store = TestBed.inject(DocumentsStore);
+
+    const pendingLoad = store.loadDocuments();
+    expect(store.loadingList()).toBe(true);
+    expect(store.saving()).toBe(false);
+
+    documentsRequest.next(docs);
+    documentsRequest.complete();
+    await pendingLoad;
+    expect(store.loadingList()).toBe(false);
+
+    const createRequest = new Subject<LegalDocument>();
+    createDocument.mockReturnValue(createRequest.asObservable());
+    const pendingSave = store.addDocument({
+      title: 'Anything',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+    expect(store.saving()).toBe(true);
+    expect(store.loadingList()).toBe(false);
+
+    createRequest.next({
+      id: 'd-004',
+      title: 'Anything',
+      type: 'Contract',
+      date: '2026-11-22',
+      status: 'Pending',
+    });
+    createRequest.complete();
+    await pendingSave;
+    expect(store.saving()).toBe(false);
   });
 
   it('explains an unreachable server when the request never gets a status', async () => {
@@ -199,6 +260,6 @@ describe('DocumentsStore', () => {
 
     await store.loadDocuments();
 
-    expect(store.error()).toBe('Failed to load documents. The server could not be reached.');
+    expect(store.listError()).toBe('Failed to load documents. The server could not be reached.');
   });
 });

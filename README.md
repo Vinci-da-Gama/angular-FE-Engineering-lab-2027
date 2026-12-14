@@ -95,6 +95,10 @@ Repository layout: `apps/web` (the app) · `packages/shared-ui` (workspace skele
 | `GET`  | `/api/documents` | `200` + 4 seeded documents                           |
 | `POST` | `/api/documents` | `201` + generated id, or `400` with per-field errors |
 
+Validation mirrors the client: title 3–120 characters (trimmed minimum, raw maximum), a known
+type, an ISO `YYYY-MM-DD` date and a known status. `e2e/api-contract.spec.ts` pins the boundary
+in both directions, so the two copies of the rules cannot drift apart.
+
 ```bash
 curl -s http://localhost:3700/api/documents | jq 'length'   # → 4
 ```
@@ -106,19 +110,19 @@ curl -s http://localhost:3700/api/documents | jq 'length'   # → 4
 
 ## 🧪 Testing
 
-| Suite       | Files                           |  Tests | What it protects                                     |
-| ----------- | ------------------------------- | -----: | ---------------------------------------------------- |
-| API service | `document-api.service.spec.ts`  |      9 | verbs, URLs, bodies, 400/500/network, contract check |
-| Store       | `documents.store.spec.ts`       |     11 | state transitions, stale loads, error details        |
-| Form        | `document-form.spec.ts`         |     16 | validation matrix, submit/reset, ARIA wiring         |
-| Page states | `documents-page.spec.ts`        |     13 | 4 states, retry, filters, clear                      |
-| Card        | `document-card.spec.ts`         |      3 | text badge, UTC date                                 |
-| Element     | `document-badge.spec.ts`        |      8 | registration, shadow root, attribute changes         |
-| Integration | `documents.integration.spec.ts` |      9 | API → DOM, loading, retry, submit, double-submit     |
-| App shell   | `app.spec.ts`                   |      2 | creates the app, renders the brand                   |
-| **Total**   | **8 files**                     | **71** |                                                      |
+| Suite       | Files                           |  Tests | What it protects                                      |
+| ----------- | ------------------------------- | -----: | ----------------------------------------------------- |
+| API service | `document-api.service.spec.ts`  |      9 | verbs, URLs, bodies, 400/500/network, contract check  |
+| Store       | `documents.store.spec.ts`       |     13 | state transitions, stale loads, split load/save state |
+| Form        | `document-form.spec.ts`         |     16 | validation matrix, submit/reset, ARIA wiring          |
+| Page states | `documents-page.spec.ts`        |     15 | 4 states, retry, filters, clear, which error shows    |
+| Card        | `document-card.spec.ts`         |      3 | text badge, UTC date                                  |
+| Element     | `document-badge.spec.ts`        |      8 | registration, shadow root, attribute changes          |
+| Integration | `documents.integration.spec.ts` |      9 | API → DOM, loading, retry, submit, double-submit      |
+| App shell   | `app.spec.ts`                   |      2 | creates the app, renders the brand                    |
+| **Total**   | **8 files**                     | **75** |                                                       |
 
-- **E2E**: 32 scenarios × 3 engines → 86 runs (axe on Chromium only, `grepInvert` skips `@axe`
+- **E2E**: 33 scenarios × 3 engines → 89 runs (axe on Chromium only, `grepInvert` skips `@axe`
   elsewhere). Two `test.fixme` are documented platform behaviour: macOS WebKit puts neither links
   nor buttons in the Tab order without Full Keyboard Access.
 - **Coverage**: statements 96.0 / branches 92.0 / functions 95.1 / lines 95.4, with thresholds
@@ -171,14 +175,13 @@ Listed honestly, because a green CI does not mean "ready for production".
 
 | #   | Limitation                                                                                                                                                                                                   |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | 🐣 **The mock API is development only** — no auth, in-memory, and it does not enforce the 120-character title limit the client enforces.                                                                     |
+| 1   | 🐣 **The mock API is development only** — no auth, in-memory, no persistence. It validates title length, type, date and status like the client does, but it is not a real backend.                           |
 | 2   | 🖥️ **Nothing deploys the SSR bundle.** It is smoke-tested in CI, but it still needs `API_BASE_URL` (absolute origin — no dev proxy) and `ALLOWED_HOSTS` (an empty allow-list makes every request a **400**). |
 | 3   | 🧩 **The custom element is not independently distributable** — it ships inside this bundle and depends on its Angular runtime.                                                                               |
 | 4   | 📦 **`packages/shared-ui` is a workspace skeleton only** — wired into the workspace, no components migrated yet.                                                                                             |
 | 5   | ⌨️ **macOS WebKit skips links and buttons in the Tab order** unless Full Keyboard Access is enabled; two `test.fixme` document it.                                                                           |
 | 6   | 📈 **Change-detection profiling was not measured** — Angular DevTools cannot be driven from Playwright.                                                                                                      |
-| 7   | 🧠 **`loading` / `error` are shared between loading and saving** (review finding M1) — deliberately deferred; the UI compensates.                                                                            |
-| 8   | 🔐 **The CSP allows inline scripts** (`script-src 'self' 'unsafe-inline'`) because Angular's SSR bootstrap and event replay emit them; everything else is locked down. A per-request nonce is the follow-up. |
+| 7   | 🔐 **The CSP allows inline scripts** (`script-src 'self' 'unsafe-inline'`) because Angular's SSR bootstrap and event replay emit them; everything else is locked down. A per-request nonce is the follow-up. |
 
 ---
 

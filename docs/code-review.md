@@ -50,13 +50,16 @@ None.
 - **False-positive assessment**: **Confirmed** — the code path is unconditional; no test needed to
   prove the branch is reachable, and `documents-page.spec.ts › does not show the page error banner
 while the form is open` already exercises "error set + form open".
-- **Not fixed in this step.** Trade-off: it touches `documents.store.ts`, `documents-page.ts`,
-  `documents-page.html`, `document-form.html` and at least 6 existing specs
-  (`documents.store.spec.ts`, `documents.integration.spec.ts`, `documents-page.spec.ts`,
-  `document-form.spec.ts`, plus the E2E states). The current UI-level rules from Step 8 already
-  prevent the _visible_ contradiction in the page banner, and Step 13 measured no user-visible
-  harm. Cost of the refactor now > benefit. It is recorded as the next structural change rather
-  than smuggled into a review step.
+- **Not fixed in the review step.** Trade-off at the time: it touches `documents.store.ts`,
+  `documents-page.ts`, `documents-page.html`, `document-form.html` and at least 6 existing specs.
+  The UI-level rules from Step 8 already prevented the _visible_ contradiction in the page banner,
+  and Step 13 measured no user-visible harm, so the refactor was recorded as the next structural
+  change rather than smuggled into a review step.
+- **Since fixed.** The store now carries `loadingList` / `listError` and `saving` / `saveError`;
+  the page reads only the list half, the form only the save half, and both compensations
+  (`isLoadingEmpty`'s "not saving" clause, `showPageError`'s "form closed" clause) are gone.
+  `documents-page.spec.ts` asserts the two directions: a list error still shows while the form is
+  open, and a save error never appears in the page banner.
 
 ---
 
