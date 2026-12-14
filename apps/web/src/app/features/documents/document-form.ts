@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  ElementRef,
-  inject,
-  output,
-  signal,
-} from '@angular/core';
+import { Component, ElementRef, inject, output, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -37,7 +30,6 @@ function trimmedMinLength(min: number): ValidatorFn {
 @Component({
   selector: 'app-document-form',
   standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ReactiveFormsModule],
   templateUrl: './document-form.html',
   styleUrl: './document-form.scss',
