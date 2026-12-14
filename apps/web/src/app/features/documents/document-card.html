@@ -1,0 +1,21 @@
+<article class="card">
+  <header class="card__header">
+    <h3 class="card__title">{{ document().title }}</h3>
+    <span [class]="badgeClass()">{{ document().status }}</span>
+  </header>
+
+  <dl class="card__meta">
+    <div class="card__meta-row">
+      <dt>Type</dt>
+      <dd>{{ document().type }}</dd>
+    </div>
+    <div class="card__meta-row">
+      <dt>Date</dt>
+      <dd>
+        <time [attr.datetime]="document().date">{{
+          document().date | date: 'mediumDate' : 'UTC'
+        }}</time>
+      </dd>
+    </div>
+  </dl>
+</article>

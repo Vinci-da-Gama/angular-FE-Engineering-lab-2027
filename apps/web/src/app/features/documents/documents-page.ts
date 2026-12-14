@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { DocumentStatus, DocumentType, NewLegalDocument } from './document.model';
+import { DocumentCard } from './document-card';
+import { DocumentForm } from './document-form';
+import { DOCUMENT_TYPES, DocumentType } from './document.model';
 import { DocumentsStore } from './documents.store';
 
 @Component({
   selector: 'app-documents-page',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule],
+  imports: [DocumentCard, DocumentForm],
   templateUrl: './documents-page.html',
+  styleUrl: './documents-page.scss',
 })
 export class DocumentsPage {
   readonly store = inject(DocumentsStore);
@@ -17,10 +19,10 @@ export class DocumentsPage {
   readonly selectedType = signal<DocumentType | 'All'>('All');
   readonly isFormOpen = signal(false);
 
-  readonly title = signal('');
-  readonly type = signal<DocumentType>('Contract');
-  readonly date = signal('');
-  readonly status = signal<DocumentStatus>('Pending');
+  readonly documentTypes = DOCUMENT_TYPES;
+  readonly skeletonCards = [0, 1, 2];
+
+  readonly totalCount = computed(() => this.store.documents().length);
 
   readonly filteredDocuments = computed(() => {
     const q = this.query().trim().toLowerCase();
@@ -32,8 +34,37 @@ export class DocumentsPage {
     });
   });
 
+  /** Skeleton screen only when nothing is on screen yet (avoids flicker while adding). */
+  readonly isLoadingEmpty = computed(() => this.store.loading() && this.totalCount() === 0);
+
+  /** Page-level error banner is suppressed while the form is open (the form already shows it). */
+  readonly showPageError = computed(
+    () => this.store.error() !== null && !this.isFormOpen() && !this.store.loading(),
+  );
+
+  readonly isEmpty = computed(
+    () => !this.store.loading() && this.totalCount() === 0 && !this.showPageError(),
+  );
+
+  readonly hasNoMatches = computed(
+    () => this.totalCount() > 0 && this.filteredDocuments().length === 0,
+  );
+
   constructor() {
     void this.store.loadDocuments();
+  }
+
+  toggleForm(): void {
+    this.isFormOpen.update((open) => !open);
+  }
+
+  retry(): void {
+    void this.store.loadDocuments();
+  }
+
+  clearFilters(): void {
+    this.query.set('');
+    this.selectedType.set('All');
   }
 
   onQueryInput(event: Event): void {
@@ -42,36 +73,5 @@ export class DocumentsPage {
 
   onSelectedTypeChange(event: Event): void {
     this.selectedType.set((event.target as HTMLSelectElement).value as DocumentType | 'All');
-  }
-
-  onTitleInput(event: Event): void {
-    this.title.set((event.target as HTMLInputElement).value);
-  }
-
-  onTypeChange(event: Event): void {
-    this.type.set((event.target as HTMLSelectElement).value as DocumentType);
-  }
-
-  onDateInput(event: Event): void {
-    this.date.set((event.target as HTMLInputElement).value);
-  }
-
-  onStatusChange(event: Event): void {
-    this.status.set((event.target as HTMLSelectElement).value as DocumentStatus);
-  }
-
-  async submit(): Promise<void> {
-    const doc: NewLegalDocument = {
-      title: this.title().trim(),
-      type: this.type(),
-      date: this.date(),
-      status: this.status(),
-    };
-    const ok = await this.store.addDocument(doc);
-    if (ok) {
-      this.isFormOpen.set(false);
-      this.title.set('');
-      this.date.set('');
-    }
   }
 }

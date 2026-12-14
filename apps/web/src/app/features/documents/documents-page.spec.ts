@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { LegalDocument } from './document.model';
 import { DocumentsPage } from './documents-page';
 import { DocumentsStore } from './documents.store';
@@ -30,6 +31,7 @@ describe('DocumentsPage', () => {
   ];
 
   let component: DocumentsPage;
+  let fixture: ComponentFixture<DocumentsPage>;
 
   beforeEach(async () => {
     const fakeStore = {
@@ -37,7 +39,7 @@ describe('DocumentsPage', () => {
       loading: signal(false),
       error: signal<string | null>(null),
       loadDocuments: vi.fn(() => Promise.resolve()),
-      addDocument: vi.fn(async () => true),
+      addDocument: vi.fn(() => Promise.resolve(true)),
     };
 
     await TestBed.configureTestingModule({
@@ -45,7 +47,8 @@ describe('DocumentsPage', () => {
       providers: [{ provide: DocumentsStore, useValue: fakeStore }],
     }).compileComponents();
 
-    component = TestBed.createComponent(DocumentsPage).componentInstance;
+    fixture = TestBed.createComponent(DocumentsPage);
+    component = fixture.componentInstance;
   });
 
   it('search filters by title, case-insensitive', () => {
@@ -64,5 +67,22 @@ describe('DocumentsPage', () => {
     component.query.set('report');
     component.selectedType.set('Medical');
     expect(component.filteredDocuments().map((d) => d.id)).toEqual(['d-002']);
+  });
+
+  it('shows the form after clicking "Add document" and hides it on closed', () => {
+    fixture.detectChanges();
+
+    const addButton = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    addButton.click();
+    fixture.detectChanges();
+
+    let formDebug = fixture.debugElement.query(By.css('app-document-form'));
+    expect(formDebug).toBeTruthy();
+
+    formDebug.componentInstance.closed.emit();
+    fixture.detectChanges();
+
+    formDebug = fixture.debugElement.query(By.css('app-document-form'));
+    expect(formDebug).toBeNull();
   });
 });
